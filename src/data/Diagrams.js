@@ -20,7 +20,7 @@ function Wrap(Text, Max) {
   return Out
 }
 
-function Flow(Steps) {
+export function Flow(Steps) {
   let Y = 8
   let Body = ""
   Steps.forEach((Step, I) => {
@@ -37,7 +37,7 @@ function Flow(Steps) {
   return Svg(Y + 8, Body)
 }
 
-function Table(Head, Rows, Widths) {
+export function Table(Head, Rows, Widths) {
   const Xs = Widths.map((W, I) => Widths.slice(0, I).reduce((A, B) => A + B, 10))
   let Y = 8
   let Body = ""
@@ -53,7 +53,7 @@ function Table(Head, Rows, Widths) {
   return Svg(Y + 8, Body)
 }
 
-function Mind(Center, Nodes) {
+export function Mind(Center, Nodes) {
   const W = Math.floor(380 / Nodes.length) - 8
   const Cols = Nodes.map(N => Wrap(N[1], Math.floor(W / 6.2)))
   const Max = Math.max(...Cols.map(C => C.length))
@@ -69,7 +69,7 @@ function Mind(Center, Nodes) {
   return Svg(70 + 36 + Max * 15 + 12, Body)
 }
 
-function Timeline(Events) {
+export function Timeline(Events) {
   const Start = 10
   let Y = Start
   let Body = ""
@@ -83,7 +83,7 @@ function Timeline(Events) {
   return Svg(Y + 4, `<line x1="74" y1="${Start + 10}" x2="74" y2="${Y - 14}" stroke="#94a3b8" stroke-width="3"/>` + Body)
 }
 
-function Compare(TitleA, ListA, TitleB, ListB) {
+export function Compare(TitleA, ListA, TitleB, ListB) {
   const Cols = [[TitleA, ListA, Colors[0]], [TitleB, ListB, Colors[3]]]
   const Lines = Cols.map(([, List]) => List.map(Item => Wrap("• " + Item, 27)))
   const Rows = Math.max(...Lines.map(L => L.flat().length))
@@ -223,7 +223,7 @@ function Sonnet() {
   return Svg(250, Body)
 }
 
-const Mk = (Caption, Svg) => ({ Caption, Svg })
+export const Mk = (Caption, Svg) => ({ Caption, Svg })
 
 export const Diagrams = {
   "matematica/equacoes": [Mk("Roteiro para resolver uma equação do 2.º grau.", Flow(["Escreve na forma ax² + bx + c = 0", "Identifica a, b e c", "Calcula Δ = b² − 4ac", "Δ > 0: 2 soluções · Δ = 0: 1 solução · Δ < 0: nenhuma", "x = (−b ± √Δ) / 2a"]))],

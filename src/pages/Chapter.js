@@ -14,7 +14,7 @@ export function Chapter(SubjectId, ChapterId) {
   const Chap = Item.Chapters[Index]
   const Key = ChapterKey(Item, Chap)
 
-  const Drawings = [...(Chap.Figure ? [Figures[Chap.Figure]] : []), ...(Diagrams[Key] || [])]
+  const Drawings = [...(Chap.Figure ? [Figures[Chap.Figure]] : []), ...(Diagrams[Key] || []), ...(Chap.Drawings || [])]
 
   const Panels = {
     Resumo: () => El("div", {},
