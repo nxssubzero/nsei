@@ -6,7 +6,6 @@ import FisicoQuimica from "./Subjects/FisicoQuimica.js"
 import CienciasNaturais from "./Subjects/CienciasNaturais.js"
 import Historia from "./Subjects/Historia.js"
 import Geografia from "./Subjects/Geografia.js"
-import Cidadania from "./Subjects/Cidadania.js"
 import Frances from "./Subjects/Frances.js"
 import MatematicaExtra from "./Extras/Matematica.js"
 import PortuguesExtra from "./Extras/Portugues.js"
@@ -15,7 +14,6 @@ import FisicoQuimicaExtra from "./Extras/FisicoQuimica.js"
 import CienciasNaturaisExtra from "./Extras/CienciasNaturais.js"
 import HistoriaExtra from "./Extras/Historia.js"
 import GeografiaExtra from "./Extras/Geografia.js"
-import CidadaniaExtra from "./Extras/Cidadania.js"
 import MatematicaMore from "./More/Matematica.js"
 import PortuguesMore from "./More/Portugues.js"
 import InglesMore from "./More/Ingles.js"
@@ -23,7 +21,6 @@ import FisicoQuimicaMore from "./More/FisicoQuimica.js"
 import CienciasNaturaisMore from "./More/CienciasNaturais.js"
 import HistoriaMore from "./More/Historia.js"
 import GeografiaMore from "./More/Geografia.js"
-import CidadaniaMore from "./More/Cidadania.js"
 import FrancesMore from "./More/Frances.js"
 
 const Merge = (Subject, Extra = {}, More = []) => ({
@@ -38,7 +35,7 @@ const Merge = (Subject, Extra = {}, More = []) => ({
 export const Subjects = [
   Merge(Portugues, PortuguesExtra, PortuguesMore), Merge(Matematica, MatematicaExtra, MatematicaMore), Merge(Ingles, InglesExtra, InglesMore), Merge(Frances, {}, FrancesMore),
   Merge(FisicoQuimica, FisicoQuimicaExtra, FisicoQuimicaMore), Merge(CienciasNaturais, CienciasNaturaisExtra, CienciasNaturaisMore), Merge(Historia, HistoriaExtra, HistoriaMore),
-  Merge(Geografia, GeografiaExtra, GeografiaMore), Merge(Cidadania, CidadaniaExtra, CidadaniaMore)
+  Merge(Geografia, GeografiaExtra, GeografiaMore)
 ]
 
 export const FindSubject = Id => Subjects.find(S => S.Id === Id)
