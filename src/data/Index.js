@@ -9,6 +9,7 @@ import Geografia from "./Subjects/Geografia.js"
 import Tic from "./Subjects/Tic.js"
 import EducacaoFisica from "./Subjects/EducacaoFisica.js"
 import Cidadania from "./Subjects/Cidadania.js"
+import Frances from "./Subjects/Frances.js"
 import MatematicaExtra from "./Extras/Matematica.js"
 import PortuguesExtra from "./Extras/Portugues.js"
 import InglesExtra from "./Extras/Ingles.js"
@@ -30,7 +31,7 @@ const Merge = (Subject, Extra) => ({
 })
 
 export const Subjects = [
-  Merge(Portugues, PortuguesExtra), Merge(Matematica, MatematicaExtra), Merge(Ingles, InglesExtra),
+  Merge(Portugues, PortuguesExtra), Merge(Matematica, MatematicaExtra), Merge(Ingles, InglesExtra), Frances,
   Merge(FisicoQuimica, FisicoQuimicaExtra), Merge(CienciasNaturais, CienciasNaturaisExtra), Merge(Historia, HistoriaExtra),
   Merge(Geografia, GeografiaExtra), Merge(Tic, TicExtra), Merge(EducacaoFisica, EducacaoFisicaExtra), Merge(Cidadania, CidadaniaExtra)
 ]

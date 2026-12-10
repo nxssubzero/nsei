@@ -1,7 +1,7 @@
 import { El, Mount } from "../core/Dom.js"
 import { Store } from "../core/Store.js"
 import { FindSubject, ChapterKey } from "../data/Index.js"
-import { Crumbs, Figure } from "../components/Widgets.js"
+import { Crumbs, Figure, Gallery } from "../components/Widgets.js"
 import { Quiz } from "../components/Quiz.js"
 import { NotFound } from "./NotFound.js"
 
@@ -15,7 +15,8 @@ export function Chapter(SubjectId, ChapterId) {
   const Panels = {
     Resumo: () => El("div", {},
       El("ul", { class: "Summary" }, Chap.Summary.map(Line => El("li", { html: Line }))),
-      Chap.Figure && Figure(Chap.Figure)
+      Chap.Figure && Figure(Chap.Figure),
+      Gallery(Key)
     ),
     Explicação: () => El("div", { class: "Prose" }, Chap.Sections.map(Sec =>
       El("article", {}, El("h3", {}, Sec.Title), El("div", { html: Sec.Html }))

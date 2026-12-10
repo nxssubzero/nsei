@@ -67,3 +67,9 @@
 .ProgressRow { display: grid; grid-template-columns: 220px 1fr 50px; gap: 1rem; align-items: center; padding: 0.5rem 0; }
 .ProgressRow b { text-align: right; }
 @media (max-width: 600px) { .ProgressRow { grid-template-columns: 1fr 50px; } .ProgressRow .Bar { grid-column: 1 / 3; grid-row: 2; } }
+
+.Gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.Photo { margin: 0; background: var(--Bg); border-radius: 12px; overflow: hidden; }
+.Photo img { width: 100%; height: 240px; object-fit: cover; display: block; background: #fff; }
+.Photo figcaption { padding: 0.6rem 0.8rem; font-size: 0.88rem; }
+.Photo small a { text-decoration: underline; }

@@ -1,6 +1,7 @@
 import { El } from "../core/Dom.js"
 import { Figures } from "../data/Figures.js"
 import { SubjectProgress } from "../data/Index.js"
+import { Photos } from "../data/Photos.js"
 
 export function Bar(Pct) {
   return El("div", { class: "Bar" }, El("div", { class: "BarFill", style: `width:${Pct}%` }))
@@ -12,6 +13,16 @@ export function Figure(Name) {
     El("div", { class: "FigureArt", html: Item.Svg }),
     El("figcaption", {}, Item.Caption)
   )
+}
+
+export function Gallery(Key) {
+  const List = Photos[Key] || []
+  return List.length && El("div", { class: "Gallery" }, List.map(Item =>
+    El("figure", { class: "Photo" },
+      El("img", { src: Item.File, alt: Item.Caption, loading: "lazy" }),
+      El("figcaption", {}, Item.Caption, " ", El("small", {}, El("a", { href: Item.Source, target: "_blank", rel: "noopener" }, `${Item.Author} · ${Item.License} · Wikimedia Commons`)))
+    )
+  ))
 }
 
 export function Crumbs(...Items) {
