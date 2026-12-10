@@ -1,0 +1,69 @@
+.Button { display: inline-block; padding: 0.6rem 1.2rem; border: 0; border-radius: 999px; background: var(--Accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; transition: transform 0.1s, opacity 0.2s; }
+.Button:hover { opacity: 0.9; transform: translateY(-1px); }
+.Button.Ghost { background: transparent; color: var(--Text); border: 1px solid var(--Border); }
+.Button.Danger { background: var(--Bad); margin-top: 1rem; }
+
+.Bar { height: 8px; background: var(--Border); border-radius: 99px; overflow: hidden; }
+.BarFill { height: 100%; background: var(--Accent, var(--Primary)); border-radius: 99px; transition: width 0.4s; }
+.HeroCard .BarFill { background: var(--Primary); }
+
+.SubjectCard { display: flex; flex-direction: column; gap: 0.4rem; padding: 1.25rem; background: var(--Surface); border-radius: var(--Radius); border-top: 5px solid var(--Accent); box-shadow: var(--Shadow); transition: transform 0.15s; }
+.SubjectCard:hover { transform: translateY(-4px); }
+.SubjectCard h3 { margin: 0.3rem 0 0; }
+.SubjectCard p { color: var(--Muted); margin: 0 0 0.3rem; font-size: 0.9rem; }
+.SubjectIcon { width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.8rem; border-radius: 14px; background: color-mix(in srgb, var(--Accent) 16%, transparent); }
+.SubjectIcon.Large { width: 72px; height: 72px; font-size: 2.4rem; }
+
+.ChapterItem { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; background: var(--Surface); border-radius: var(--Radius); box-shadow: var(--Shadow); transition: transform 0.15s; }
+.ChapterItem:hover { transform: translateX(4px); }
+.ChapterItem > div { flex: 1; }
+.ChapterItem h3 { margin: 0; font-size: 1.05rem; }
+.ChapterItem p { margin: 0; color: var(--Muted); font-size: 0.9rem; }
+.Num { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 800; background: color-mix(in srgb, var(--Accent) 16%, transparent); color: var(--Accent); }
+.Num.Done { background: var(--Good); color: #fff; }
+
+.Crumbs { color: var(--Muted); font-size: 0.9rem; margin-bottom: 0.5rem; }
+.Crumbs a:hover { color: var(--Primary); }
+
+.Tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.Tabs button { padding: 0.55rem 1.1rem; border-radius: 999px; border: 1px solid var(--Border); background: var(--Surface); color: var(--Text); font: inherit; font-weight: 600; cursor: pointer; }
+.Tabs button.Active { background: var(--Accent); color: #fff; border-color: var(--Accent); }
+
+.Panel { background: var(--Surface); border-radius: var(--Radius); padding: 1.5rem; box-shadow: var(--Shadow); }
+.Summary { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.6rem; }
+.Summary li::marker { color: var(--Accent); }
+.Prose article { margin-bottom: 1.5rem; }
+.Prose h3 { color: var(--Accent); }
+.Prose ul, .Prose ol { padding-left: 1.3rem; }
+.Prose .Box { background: color-mix(in srgb, var(--Accent) 10%, transparent); border-left: 4px solid var(--Accent); padding: 0.75rem 1rem; border-radius: 8px; margin: 0.75rem 0; }
+.Prose table, .Table { width: 100%; margin: 0.75rem 0; }
+.Prose th, .Prose td, .Table th, .Table td { border: 1px solid var(--Border); padding: 0.4rem 0.7rem; text-align: left; }
+.Prose th, .Table th { background: color-mix(in srgb, var(--Accent, var(--Primary)) 12%, transparent); }
+
+.Figure { margin: 1.5rem 0 0; text-align: center; }
+.FigureArt { background: var(--Bg); border-radius: 12px; padding: 1rem; }
+.FigureArt svg { max-height: 280px; }
+.FigureArt text { fill: var(--Text); font-family: inherit; }
+.Figure figcaption { color: var(--Muted); font-size: 0.9rem; margin-top: 0.5rem; }
+
+.Quiz { display: grid; gap: 1rem; }
+.Question { border: 1px solid var(--Border); border-radius: 12px; padding: 1rem 1.25rem; }
+.Question.Right { border-color: var(--Good); }
+.Question.Wrong { border-color: var(--Bad); }
+.QText { font-weight: 600; }
+.Options { display: grid; gap: 0.4rem; }
+.Option { display: flex; gap: 0.6rem; align-items: center; padding: 0.5rem 0.8rem; border: 1px solid var(--Border); border-radius: 10px; cursor: pointer; }
+.Option:hover { border-color: var(--Accent); }
+.Option.Correct { background: color-mix(in srgb, var(--Good) 18%, transparent); border-color: var(--Good); }
+.Option.Incorrect { background: color-mix(in srgb, var(--Bad) 18%, transparent); border-color: var(--Bad); }
+.TextAnswer { width: 100%; max-width: 320px; padding: 0.5rem 0.8rem; border: 1px solid var(--Border); border-radius: 10px; background: var(--Bg); color: var(--Text); font: inherit; }
+.Feedback { margin-top: 0.6rem; font-size: 0.92rem; color: var(--Muted); }
+.Feedback strong { color: var(--Text); }
+.Right .Feedback strong { color: var(--Good); }
+.Wrong .Feedback strong { color: var(--Bad); }
+.QuizResult { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 1rem; border-radius: 12px; background: color-mix(in srgb, var(--Accent, var(--Primary)) 12%, transparent); }
+.Clock { position: sticky; top: 64px; z-index: 5; display: inline-block; margin-bottom: 1rem; padding: 0.4rem 1rem; border-radius: 999px; background: var(--Accent); color: #fff; font-weight: 700; }
+
+.ProgressRow { display: grid; grid-template-columns: 220px 1fr 50px; gap: 1rem; align-items: center; padding: 0.5rem 0; }
+.ProgressRow b { text-align: right; }
+@media (max-width: 600px) { .ProgressRow { grid-template-columns: 1fr 50px; } .ProgressRow .Bar { grid-column: 1 / 3; grid-row: 2; } }
