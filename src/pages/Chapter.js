@@ -1,6 +1,8 @@
 import { El, Mount } from "../core/Dom.js"
 import { Store } from "../core/Store.js"
 import { FindSubject, ChapterKey } from "../data/Index.js"
+import { Figures } from "../data/Figures.js"
+import { Diagrams } from "../data/Diagrams.js"
 import { Crumbs, Figure, Gallery } from "../components/Widgets.js"
 import { Quiz } from "../components/Quiz.js"
 import { NotFound } from "./NotFound.js"
@@ -12,15 +14,18 @@ export function Chapter(SubjectId, ChapterId) {
   const Chap = Item.Chapters[Index]
   const Key = ChapterKey(Item, Chap)
 
+  const Drawings = [...(Chap.Figure ? [Figures[Chap.Figure]] : []), ...(Diagrams[Key] || [])]
+
   const Panels = {
     Resumo: () => El("div", {},
       El("ul", { class: "Summary" }, Chap.Summary.map(Line => El("li", { html: Line }))),
-      Chap.Figure && Figure(Chap.Figure),
+      Drawings[0] && Figure(Drawings[0]),
       Gallery(Key)
     ),
-    Explicação: () => El("div", { class: "Prose" }, Chap.Sections.map(Sec =>
-      El("article", {}, El("h3", {}, Sec.Title), El("div", { html: Sec.Html }))
-    )),
+    Explicação: () => El("div", { class: "Prose" },
+      Drawings.map(Figure),
+      Chap.Sections.map(Sec => El("article", {}, El("h3", {}, Sec.Title), El("div", { html: Sec.Html })))
+    ),
     Exercícios: () => Quiz(Chap.Questions, Pct => Store.Score(Key, Pct))
   }
 

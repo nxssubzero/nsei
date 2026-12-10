@@ -1,5 +1,4 @@
 import { El } from "../core/Dom.js"
-import { Figures } from "../data/Figures.js"
 import { SubjectProgress } from "../data/Index.js"
 import { Photos } from "../data/Photos.js"
 
@@ -7,8 +6,7 @@ export function Bar(Pct) {
   return El("div", { class: "Bar" }, El("div", { class: "BarFill", style: `width:${Pct}%` }))
 }
 
-export function Figure(Name) {
-  const Item = Figures[Name]
+export function Figure(Item) {
   return El("figure", { class: "Figure" },
     El("div", { class: "FigureArt", html: Item.Svg }),
     El("figcaption", {}, Item.Caption)

@@ -94,3 +94,7 @@
 .Cover { aspect-ratio: 3 / 4; }
 .Cover.HasArt .CoverArt { object-fit: cover; padding: 0; }
 .Cover.HasArt .CoverNine, .Cover.HasArt .CoverIcon, .Cover.HasArt .CoverName, .Cover.HasArt .CoverWave { display: none; }
+.FigureArt text.W { fill: #fff; }
+.FigureArt svg { max-height: none; width: 100%; max-width: 460px; }
+.Prose .Figure { margin: 0 0 1.5rem; }
+.Prose h3 { margin-top: 0.5rem; }
