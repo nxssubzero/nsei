@@ -33,8 +33,9 @@ export function Crumbs(...Items) {
 
 export function SubjectCard(Subject) {
   const Pct = SubjectProgress(Subject)
-  const Art = El("img", { class: "CoverArt", src: `assets/covers/${Subject.Id}.png`, alt: "" })
+  const Art = El("img", { class: "CoverArt", src: `assets/covers/${Subject.Id}.jpg`, alt: "" })
   Art.addEventListener("error", () => Art.remove())
+  Art.addEventListener("load", () => Art.parentElement.classList.add("HasArt"))
   return El("a", { class: "SubjectCard", href: "#/disciplina/" + Subject.Id, style: `--Accent:${Subject.Color}` },
     El("div", { class: "Cover" },
       El("span", { class: "CoverNine" }, "9"),

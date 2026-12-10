@@ -91,3 +91,6 @@
   .CoverName { font-size: 1rem; }
   .HeaderInner { gap: 0.5rem; }
 }
+.Cover { aspect-ratio: 3 / 4; }
+.Cover.HasArt .CoverArt { object-fit: cover; padding: 0; }
+.Cover.HasArt .CoverNine, .Cover.HasArt .CoverIcon, .Cover.HasArt .CoverName, .Cover.HasArt .CoverWave { display: none; }
