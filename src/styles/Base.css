@@ -13,15 +13,6 @@
   --Radius: 2px;
 }
 
-[data-theme="dark"] {
-  --Bg: #14152a;
-  --Surface: #1d1f38;
-  --Text: #eceefa;
-  --Muted: #a3a7c0;
-  --Border: #33365a;
-  --Primary: #8486ff;
-}
-
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.65 "Fira Sans", system-ui, sans-serif; background: var(--Bg); color: var(--Text); -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }

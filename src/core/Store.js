@@ -4,7 +4,6 @@ const State = JSON.parse(localStorage.getItem(Key) || "{}")
 State.Done ??= {}
 State.Scores ??= {}
 State.Tests ??= []
-State.Theme ??= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 
 const Save = () => localStorage.setItem(Key, JSON.stringify(State))
 
@@ -28,12 +27,6 @@ export const Store = {
     Save()
   },
 
-  Theme(Value) {
-    State.Theme = Value
-    document.documentElement.dataset.theme = Value
-    Save()
-  },
-
   Reset() {
     State.Done = {}
     State.Scores = {}
@@ -42,4 +35,3 @@ export const Store = {
   }
 }
 
-document.documentElement.dataset.theme = State.Theme
