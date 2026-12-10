@@ -33,11 +33,19 @@ export function Crumbs(...Items) {
 
 export function SubjectCard(Subject) {
   const Pct = SubjectProgress(Subject)
+  const Art = El("img", { class: "CoverArt", src: `assets/covers/${Subject.Id}.png`, alt: "" })
+  Art.addEventListener("error", () => Art.remove())
   return El("a", { class: "SubjectCard", href: "#/disciplina/" + Subject.Id, style: `--Accent:${Subject.Color}` },
-    El("div", { class: "SubjectIcon" }, Subject.Icon),
-    El("h3", {}, Subject.Name),
-    El("p", {}, `${Subject.Chapters.length} capítulos`),
-    Bar(Pct),
-    El("small", {}, Pct + "% concluído")
+    El("div", { class: "Cover" },
+      El("span", { class: "CoverNine" }, "9"),
+      El("span", { class: "CoverIcon" }, Subject.Icon),
+      El("strong", { class: "CoverName" }, Subject.Name),
+      Art,
+      El("svg", { class: "CoverWave", viewBox: "0 0 200 40", html: '<path d="M0 20 Q25 0 50 20 T100 20 T150 20 T200 20 V40 H0Z" fill="rgba(255,255,255,.22)"/><path d="M0 28 Q25 10 50 28 T100 28 T150 28 T200 28 V40 H0Z" fill="rgba(255,255,255,.35)"/>' })
+    ),
+    El("div", { class: "CardInfo" },
+      El("small", {}, `${Subject.Chapters.length} capítulos · ${Pct}% concluído`),
+      Bar(Pct)
+    )
   )
 }

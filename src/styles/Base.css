@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700;800&display=swap");
 :root {
   --Bg: #f4f6fb;
   --Surface: #ffffff;
@@ -28,7 +29,7 @@
 
 body {
   margin: 0;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Rubik", "Segoe UI", system-ui, -apple-system, sans-serif;
   background: var(--Bg);
   color: var(--Text);
   line-height: 1.6;
@@ -41,3 +42,5 @@ p { margin: 0 0 0.75rem; }
 small { color: var(--Muted); }
 table { border-collapse: collapse; }
 svg { max-width: 100%; height: auto; }
+
+h1, h2, .CoverName, .Brand { font-family: "Bowlby One", "Rubik", sans-serif; font-weight: 400; letter-spacing: 0.01em; }
