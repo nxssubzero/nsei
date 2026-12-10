@@ -10,7 +10,7 @@ export function Home() {
   Mount(El("div", {},
     El("section", { class: "Hero" },
       El("div", {},
-        El("h1", {}, "Tudo o que sais no 9.º ano, ", El("span", {}, "num só sítio.")),
+        El("h1", {}, El("span", {}, "Ano letivo 2026/2027"), "Estuda o 9.º ano!"),
         El("p", {}, "Resumos, explicações com esquemas, exercícios corrigidos e testes cronometrados, capítulo a capítulo."),
         El("div", { class: "Stats" },
           El("div", {}, El("b", {}, Subjects.length), "disciplinas"),
