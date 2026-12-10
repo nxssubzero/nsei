@@ -20,20 +20,31 @@ import GeografiaExtra from "./Extras/Geografia.js"
 import TicExtra from "./Extras/Tic.js"
 import EducacaoFisicaExtra from "./Extras/EducacaoFisica.js"
 import CidadaniaExtra from "./Extras/Cidadania.js"
+import MatematicaMore from "./More/Matematica.js"
+import PortuguesMore from "./More/Portugues.js"
+import InglesMore from "./More/Ingles.js"
+import FisicoQuimicaMore from "./More/FisicoQuimica.js"
+import CienciasNaturaisMore from "./More/CienciasNaturais.js"
+import HistoriaMore from "./More/Historia.js"
+import GeografiaMore from "./More/Geografia.js"
+import TicMore from "./More/Tic.js"
+import EducacaoFisicaMore from "./More/EducacaoFisica.js"
+import CidadaniaMore from "./More/Cidadania.js"
+import FrancesMore from "./More/Frances.js"
 
-const Merge = (Subject, Extra) => ({
+const Merge = (Subject, Extra = {}, More = []) => ({
   ...Subject,
-  Chapters: Subject.Chapters.map(C => ({
+  Chapters: [...Subject.Chapters.map(C => ({
     ...C,
     Sections: [...C.Sections, ...(Extra[C.Id]?.Sections || [])],
     Questions: [...C.Questions, ...(Extra[C.Id]?.Questions || [])]
-  }))
+  })), ...More]
 })
 
 export const Subjects = [
-  Merge(Portugues, PortuguesExtra), Merge(Matematica, MatematicaExtra), Merge(Ingles, InglesExtra), Frances,
-  Merge(FisicoQuimica, FisicoQuimicaExtra), Merge(CienciasNaturais, CienciasNaturaisExtra), Merge(Historia, HistoriaExtra),
-  Merge(Geografia, GeografiaExtra), Merge(Tic, TicExtra), Merge(EducacaoFisica, EducacaoFisicaExtra), Merge(Cidadania, CidadaniaExtra)
+  Merge(Portugues, PortuguesExtra, PortuguesMore), Merge(Matematica, MatematicaExtra, MatematicaMore), Merge(Ingles, InglesExtra, InglesMore), Merge(Frances, {}, FrancesMore),
+  Merge(FisicoQuimica, FisicoQuimicaExtra, FisicoQuimicaMore), Merge(CienciasNaturais, CienciasNaturaisExtra, CienciasNaturaisMore), Merge(Historia, HistoriaExtra, HistoriaMore),
+  Merge(Geografia, GeografiaExtra, GeografiaMore), Merge(Tic, TicExtra, TicMore), Merge(EducacaoFisica, EducacaoFisicaExtra, EducacaoFisicaMore), Merge(Cidadania, CidadaniaExtra, CidadaniaMore)
 ]
 
 export const FindSubject = Id => Subjects.find(S => S.Id === Id)
