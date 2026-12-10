@@ -1,6 +1,6 @@
-# Aula Digital · 9.º ano
+# Estuda9 · 9.º ano
 
-Aplicação web de estudo para o 9.º ano: 10 disciplinas, 34 capítulos, resumos, explicações, ilustrações, 170 exercícios corrigidos, testes cronometrados, pesquisa, modo escuro e progresso guardado no dispositivo.
+Aplicação web de estudo para o 9.º ano: 10 disciplinas, 34 capítulos, resumos, explicações, ilustrações, ~310 exercícios corrigidos, testes cronometrados, pesquisa, modo escuro e progresso guardado no dispositivo.
 
 ## Executar
 

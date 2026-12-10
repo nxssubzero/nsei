@@ -9,8 +9,31 @@ import Geografia from "./Subjects/Geografia.js"
 import Tic from "./Subjects/Tic.js"
 import EducacaoFisica from "./Subjects/EducacaoFisica.js"
 import Cidadania from "./Subjects/Cidadania.js"
+import MatematicaExtra from "./Extras/Matematica.js"
+import PortuguesExtra from "./Extras/Portugues.js"
+import InglesExtra from "./Extras/Ingles.js"
+import FisicoQuimicaExtra from "./Extras/FisicoQuimica.js"
+import CienciasNaturaisExtra from "./Extras/CienciasNaturais.js"
+import HistoriaExtra from "./Extras/Historia.js"
+import GeografiaExtra from "./Extras/Geografia.js"
+import TicExtra from "./Extras/Tic.js"
+import EducacaoFisicaExtra from "./Extras/EducacaoFisica.js"
+import CidadaniaExtra from "./Extras/Cidadania.js"
 
-export const Subjects = [Portugues, Matematica, Ingles, FisicoQuimica, CienciasNaturais, Historia, Geografia, Tic, EducacaoFisica, Cidadania]
+const Merge = (Subject, Extra) => ({
+  ...Subject,
+  Chapters: Subject.Chapters.map(C => ({
+    ...C,
+    Sections: [...C.Sections, ...(Extra[C.Id]?.Sections || [])],
+    Questions: [...C.Questions, ...(Extra[C.Id]?.Questions || [])]
+  }))
+})
+
+export const Subjects = [
+  Merge(Portugues, PortuguesExtra), Merge(Matematica, MatematicaExtra), Merge(Ingles, InglesExtra),
+  Merge(FisicoQuimica, FisicoQuimicaExtra), Merge(CienciasNaturais, CienciasNaturaisExtra), Merge(Historia, HistoriaExtra),
+  Merge(Geografia, GeografiaExtra), Merge(Tic, TicExtra), Merge(EducacaoFisica, EducacaoFisicaExtra), Merge(Cidadania, CidadaniaExtra)
+]
 
 export const FindSubject = Id => Subjects.find(S => S.Id === Id)
 export const FindChapter = (SubjectId, ChapterId) => FindSubject(SubjectId)?.Chapters.find(C => C.Id === ChapterId)

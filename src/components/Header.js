@@ -23,7 +23,7 @@ export function Header() {
 
   return El("header", { class: "Header" },
     El("div", { class: "HeaderInner Container" },
-      El("a", { class: "Brand", href: "#/" }, El("span", { class: "BrandMark" }, "🎓"), "Aula Digital ", El("small", {}, "9.º ano")),
+      El("a", { class: "Brand", href: "#/" }, El("span", { class: "BrandMark" }, "🎓"), "Estuda9 ", El("small", {}, "9.º ano")),
       Form,
       El("nav", { class: "Nav" },
         El("a", { href: "#/" }, "Disciplinas"),

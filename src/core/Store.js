@@ -1,4 +1,4 @@
-const Key = "AulaDigital9"
+const Key = "Estuda9"
 const State = JSON.parse(localStorage.getItem(Key) || "{}")
 
 State.Done ??= {}

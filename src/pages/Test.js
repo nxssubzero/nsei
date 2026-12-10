@@ -10,7 +10,7 @@ export function Test(Id) {
   if (!Item) return NotFound()
 
   const Pool = Item.Chapters.flatMap(C => C.Questions)
-  const Count = Math.min(12, Pool.length)
+  const Count = Math.min(15, Pool.length)
   const Seconds = Count * 90
   let Timer
 
