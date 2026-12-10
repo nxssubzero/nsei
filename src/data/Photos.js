@@ -24,4 +24,7 @@ export const Photos = {
   "historia/portugal": [
     {"File": "assets/images/portugal-cravos.jpg", "Caption": "A Revolução dos Cravos, 25 de abril de 1974.", "Author": "Autor desconhecido", "License": "CC BY 4.0", "Source": "https://commons.wikimedia.org/wiki/File:Revolu%C3%A7%C3%A3o_dos_Cravos.jpg"},
   ],
+  "frances/vocabulaire": [
+    {"File": "assets/images/vocabulaire-eiffel.jpg", "Caption": "La tour Eiffel, à Paris.", "Author": "Benh LIEU SONG", "License": "Public domain", "Source": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg"},
+  ],
 }
