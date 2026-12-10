@@ -36,14 +36,12 @@ export function SubjectCard(Subject) {
   Art.addEventListener("load", () => Art.parentElement.classList.add("HasArt"))
   return El("a", { class: "SubjectCard", href: "#/disciplina/" + Subject.Id, style: `--Accent:${Subject.Color}` },
     El("div", { class: "Cover" },
-      El("span", { class: "CoverNine" }, "9"),
-      El("span", { class: "CoverIcon" }, Subject.Icon),
       El("strong", { class: "CoverName" }, Subject.Name),
-      Art,
-      El("svg", { class: "CoverWave", viewBox: "0 0 200 40", html: '<path d="M0 20 Q25 0 50 20 T100 20 T150 20 T200 20 V40 H0Z" fill="rgba(255,255,255,.22)"/><path d="M0 28 Q25 10 50 28 T100 28 T150 28 T200 28 V40 H0Z" fill="rgba(255,255,255,.35)"/>' })
+      Art
     ),
     El("div", { class: "CardInfo" },
-      El("small", {}, `${Subject.Chapters.length} capítulos · ${Pct}% concluído`),
+      El("h3", {}, Subject.Name),
+      El("small", {}, `${Subject.Chapters.length} capítulos · ${Pct}%`),
       Bar(Pct)
     )
   )

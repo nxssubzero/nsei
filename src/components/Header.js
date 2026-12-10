@@ -14,7 +14,7 @@ export function Header() {
   }, Input)
 
   const Theme = El("button", { class: "IconButton", title: "Alternar tema", "aria-label": "Alternar tema" })
-  const Paint = () => (Theme.textContent = Store.Get().Theme === "dark" ? "☀️" : "🌙")
+  const Paint = () => (Theme.textContent = Store.Get().Theme === "dark" ? "☀" : "☾")
   Theme.addEventListener("click", () => {
     Store.Theme(Store.Get().Theme === "dark" ? "light" : "dark")
     Paint()
@@ -23,7 +23,7 @@ export function Header() {
 
   return El("header", { class: "Header" },
     El("div", { class: "HeaderInner Container" },
-      El("a", { class: "Brand", href: "#/" }, El("span", { class: "BrandMark" }, "🎓"), "Estuda9 ", El("small", {}, "9.º ano")),
+      El("a", { class: "Brand", href: "#/" }, "Estuda9 ", El("small", {}, "9.º ano")),
       Form,
       El("nav", { class: "Nav" },
         El("a", { href: "#/" }, "Disciplinas"),

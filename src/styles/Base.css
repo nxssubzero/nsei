@@ -1,46 +1,35 @@
-@import url("https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap");
 :root {
-  --Bg: #f4f6fb;
-  --Surface: #ffffff;
-  --Text: #1b2236;
-  --Muted: #667089;
-  --Border: #e2e6f0;
-  --Primary: #4f46e5;
-  --PrimaryText: #ffffff;
-  --Good: #16a34a;
-  --Bad: #dc2626;
-  --Shadow: 0 6px 24px rgba(30, 40, 90, 0.08);
-  --Radius: 16px;
-  --Accent: var(--Primary);
+  --Bg: #f6f4ef;
+  --Surface: #fffdf8;
+  --Text: #1d1b17;
+  --Muted: #6f6a60;
+  --Border: #e3ded3;
+  --Primary: #1d1b17;
+  --Good: #2f7d4f;
+  --Bad: #b4382f;
+  --Accent: #1d1b17;
+  --Radius: 6px;
 }
 
 [data-theme="dark"] {
-  --Bg: #0f1424;
-  --Surface: #182036;
-  --Text: #e8ecf8;
-  --Muted: #9aa4c0;
-  --Border: #28324d;
-  --Primary: #818cf8;
-  --PrimaryText: #0f1424;
-  --Shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  --Bg: #161513;
+  --Surface: #1e1d1a;
+  --Text: #ece8df;
+  --Muted: #a29c90;
+  --Border: #34312c;
+  --Primary: #ece8df;
 }
 
 * { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  font-family: "Rubik", "Segoe UI", system-ui, -apple-system, sans-serif;
-  background: var(--Bg);
-  color: var(--Text);
-  line-height: 1.6;
-  transition: background 0.2s, color 0.2s;
-}
-
+body { margin: 0; font: 16px/1.65 "Public Sans", system-ui, sans-serif; background: var(--Bg); color: var(--Text); -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
-h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 0.5rem; }
+h1, h2, h3, h4 { font-family: "Fraunces", Georgia, serif; font-weight: 600; line-height: 1.15; margin: 0 0 0.5rem; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.8rem); }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.15rem; }
 p { margin: 0 0 0.75rem; }
 small { color: var(--Muted); }
 table { border-collapse: collapse; }
 svg { max-width: 100%; height: auto; }
-
-h1, h2, .CoverName, .Brand { font-family: "Bowlby One", "Rubik", sans-serif; font-weight: 400; letter-spacing: 0.01em; }
+::selection { background: color-mix(in srgb, var(--Accent) 25%, transparent); }

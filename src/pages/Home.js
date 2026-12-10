@@ -10,20 +10,20 @@ export function Home() {
   Mount(El("div", {},
     El("section", { class: "Hero" },
       El("div", {},
-        El("h1", {}, "Estuda o 9.º ano ", El("span", {}, "ao teu ritmo")),
-        El("p", {}, "Resumos, explicações, exercícios corrigidos e testes de todas as disciplinas, organizados por capítulo."),
+        El("h1", {}, "Tudo o que sais no 9.º ano, ", El("span", {}, "num só sítio.")),
+        El("p", {}, "Resumos, explicações com esquemas, exercícios corrigidos e testes cronometrados, capítulo a capítulo."),
         El("div", { class: "Stats" },
           El("div", {}, El("b", {}, Subjects.length), "disciplinas"),
           El("div", {}, El("b", {}, Chapters), "capítulos"),
           El("div", {}, El("b", {}, Questions), "exercícios")
-        )
-      ),
-      El("div", { class: "HeroCard" },
+        ),
+        El("div", { class: "HeroCard" },
         El("h3", {}, "O teu progresso"),
         El("strong", { class: "Big" }, Total.Pct + "%"),
+        El("a", { class: "Button Ghost", href: "#/progresso" }, "Detalhes"),
         Bar(Total.Pct),
-        El("small", {}, `${Total.Done} de ${Total.Total} capítulos concluídos`),
-        El("a", { class: "Button", href: "#/progresso" }, "Ver detalhes")
+        El("small", {}, `${Total.Done} de ${Total.Total} capítulos concluídos`)
+        )
       )
     ),
     El("h2", { class: "Title" }, "Disciplinas"),
