@@ -1,0 +1,71 @@
+{
+ "Total": 33.836,
+ "Lines": [
+  {
+   "Text": "Most people want to build a Roblox game.",
+   "Tag": "MOST DEVS",
+   "Start": 0.9,
+   "End": 2.967
+  },
+  {
+   "Text": "They open Studio, drop a few parts, and feel like a developer.",
+   "Tag": "DAY ONE",
+   "Start": 3.417,
+   "End": 7.097
+  },
+  {
+   "Text": "Then day three hits.",
+   "Tag": "THEN",
+   "Start": 7.547,
+   "End": 8.87
+  },
+  {
+   "Text": "The script errors. The idea feels small. Nobody is playing.",
+   "Tag": "OUTPUT",
+   "Start": 9.32,
+   "End": 13.152
+  },
+  {
+   "Text": "So they quit, and start another project.",
+   "Tag": "NEW IDEA?",
+   "Start": 13.602,
+   "End": 15.866
+  },
+  {
+   "Text": "Attempt after attempt, never past the first week.",
+   "Tag": "REALITY CHECK",
+   "Start": 16.316,
+   "End": 19.311
+  },
+  {
+   "Text": "Your first game won't hit. Neither will your ninth.",
+   "Tag": "ATTEMPTS",
+   "Start": 19.761,
+   "End": 21.979
+  },
+  {
+   "Text": "But your tenth?",
+   "Tag": "FIND OUT",
+   "Start": 22.429,
+   "End": 23.114
+  },
+  {
+   "Text": "Nobody is special. They just kept publishing.",
+   "Tag": "NOT SPECIAL",
+   "Start": 23.564,
+   "End": 26.06
+  },
+  {
+   "Text": "Do the work at five a.m. when nobody is watching.",
+   "Tag": "NO ONE WATCHING",
+   "Start": 26.51,
+   "End": 29.563
+  },
+  {
+   "Text": "You've got some work to do.",
+   "Tag": "",
+   "Start": 30.013,
+   "End": 31.186
+  }
+ ]
+}

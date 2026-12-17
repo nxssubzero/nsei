@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+html, body { margin: 0; background: #000; }
+canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="C" width="1280" height="720"></canvas>
+<script>
+// Setup
+const Cv = document.getElementById("C")
+const X = Cv.getContext("2d")
+const W = 1280
+const H = 720
+const Font = "Inter, Helvetica, Arial, sans-serif"
+let Timing = null
+let Stars = []
+let Seed = 7
+const Rand = () => (Seed = (Seed * 16807) % 2147483647) / 2147483647
+for (let I = 0; I < 110; I++) Stars.push({ X: Rand() * W, Y: Rand() * H, R: Rand() * 1.2 + 0.3, P: Rand() * 6.28 })
+
+const Clamp = (V, A = 0, B = 1) => Math.min(B, Math.max(A, V))
+const Ease = V => 1 - Math.pow(1 - Clamp(V), 3)
+const EaseIO = V => { V = Clamp(V); return V < 0.5 ? 4 * V * V * V : 1 - Math.pow(-2 * V + 2, 3) / 2 }
+const Back = V => { V = Clamp(V); const C = 1.9; return 1 + (C + 1) * Math.pow(V - 1, 3) + C * Math.pow(V - 1, 2) }
+const Seg = (T, A, B) => Clamp((T - A) / (B - A))
+
+// Helpers
+function Glow(Color, Blur) {
+  X.shadowColor = Color
+  X.shadowBlur = Blur
+}
+
+function NoGlow() {
+  X.shadowBlur = 0
+}
+
+function Fig(Px, Py, S, Color, Lit) {
+  X.save()
+  X.fillStyle = Color
+  if (Lit) Glow("#fff", 26)
+  X.beginPath()
+  X.arc(Px, Py - 28 * S, 7.5 * S, 0, 6.283)
+  X.fill()
+  X.beginPath()
+  X.moveTo(Px - 11 * S, Py)
+  X.lineTo(Px - 8 * S, Py - 17 * S)
+  X.quadraticCurveTo(Px, Py - 23 * S, Px + 8 * S, Py - 17 * S)
+  X.lineTo(Px + 11 * S, Py)
+  X.closePath()
+  X.fill()
+  X.restore()
+}
+
+function Txt(Str, Px, Py, Size, Color, Weight, Align) {
+  X.font = `${Weight || 700} ${Size}px ${Font}`
+  X.fillStyle = Color
+  X.textAlign = Align || "center"
+  X.textBaseline = "middle"
+  X.fillText(Str, Px, Py)
+}
+
+function GlitchTxt(Str, Px, Py, Size, Amt) {
+  X.save()
+  X.globalCompositeOperation = "lighter"
+  X.font = `800 ${Size}px ${Font}`
+  X.textAlign = "center"
+  X.textBaseline = "middle"
+  X.fillStyle = "rgba(255,40,80,0.9)"
+  X.fillText(Str, Px - Amt, Py)
+  X.fillStyle = "rgba(40,220,255,0.9)"
+  X.fillText(Str, Px + Amt, Py)
+  X.fillStyle = "rgba(255,255,255,0.8)"
+  X.fillText(Str, Px, Py)
+  X.restore()
+}
+
+function Round(Px, Py, Pw, Ph, R) {
+  X.beginPath()
+  X.roundRect(Px, Py, Pw, Ph, R)
+}
+
+function Tag(Str, T) {
+  if (!Str) return
+  const S = Back(T)
+  X.save()
+  X.translate(W / 2, 46)
+  X.scale(S, S)
+  X.font = `800 15px ${Font}`
+  const Tw = X.measureText(Str.split("").join(String.fromCharCode(8202))).width + 36
+  X.fillStyle = "#fff"
+  Round(-Tw / 2, -17, Tw, 34, 17)
+  X.fill()
+  X.fillStyle = "#0a0a0a"
+  X.textAlign = "center"
+  X.textBaseline = "middle"
+  X.letterSpacing = "2px"
+  X.fillText(Str, 1, 1)
+  X.restore()
+}
+
+function Cube(Px, Py, S, Alpha, Fill) {
+  const A = S, B = S * 0.5
+  X.save()
+  X.globalAlpha *= Alpha
+  X.strokeStyle = "#fff"
+  X.lineWidth = 2
+  X.fillStyle = Fill || "rgba(255,255,255,0.07)"
+  const Top = [[Px, Py - A], [Px + A, Py - B], [Px, Py], [Px - A, Py - B]]
+  const Left = [[Px - A, Py - B], [Px, Py], [Px, Py + A], [Px - A, Py + B]]
+  const Right = [[Px, Py], [Px + A, Py - B], [Px + A, Py + B], [Px, Py + A]]
+  for (const Face of [Top, Left, Right]) {
+    X.beginPath()
+    Face.forEach((P, I) => (I ? X.lineTo(P[0], P[1]) : X.moveTo(P[0], P[1])))
+    X.closePath()
+    X.fill()
+    X.stroke()
+  }
+  X.restore()
+}
+
+function Window(Px, Py, Pw, Ph, Title) {
+  X.save()
+  X.strokeStyle = "rgba(255,255,255,0.85)"
+  X.lineWidth = 2
+  X.fillStyle = "rgba(10,10,10,0.9)"
+  Glow("rgba(255,255,255,0.35)", 18)
+  Round(Px, Py, Pw, Ph, 10)
+  X.fill()
+  X.stroke()
+  NoGlow()
+  X.beginPath()
+  X.moveTo(Px, Py + 30)
+  X.lineTo(Px + Pw, Py + 30)
+  X.stroke()
+  for (let I = 0; I < 3; I++) {
+    X.beginPath()
+    X.arc(Px + 18 + I * 16, Py + 15, 4, 0, 6.283)
+    X.stroke()
+  }
+  Txt(Title, Px + Pw / 2, Py + 16, 12, "#9a9a9a", 600)
+  X.restore()
+}
+
+// Scenes
+function Bell(T, P) {
+  const Cx = 640, Base = 470
+  const Draw = Seg(T, 0.1, 1.6)
+  X.strokeStyle = "rgba(255,255,255,0.35)"
+  X.lineWidth = 1.5
+  X.beginPath()
+  X.moveTo(180, Base)
+  X.lineTo(180 + 920 * Ease(Seg(T, 0, 0.8)), Base)
+  X.stroke()
+  X.strokeStyle = "#fff"
+  X.lineWidth = 3
+  Glow("#fff", 14)
+  X.beginPath()
+  const Max = 180 + 920 * Ease(Draw)
+  for (let Px = 180; Px <= Max; Px += 4) {
+    const Py = Base - 210 * Math.exp(-Math.pow((Px - Cx) / 130, 2))
+    Px === 180 ? X.moveTo(Px, Py) : X.lineTo(Px, Py)
+  }
+  X.stroke()
+  NoGlow()
+  Txt("BELOW", 330, Base + 26, 12, "#555", 700)
+  Txt("AVERAGE", Cx, Base + 26, 12, "#bbb", 700)
+  Txt("ABOVE", 950, Base + 26, 12, "#555", 700)
+  const Fy = Base - 210 - 6 + Math.sin(T * 2.2) * 3
+  const S = Back(Seg(T, 1.2, 1.9))
+  X.strokeStyle = "rgba(255,255,255,0.3)"
+  X.setLineDash([4, 6])
+  X.beginPath()
+  X.moveTo(Cx, Fy + 10)
+  X.lineTo(Cx, Base)
+  X.stroke()
+  X.setLineDash([])
+  Fig(Cx, Fy, 1.5 * S, "#d8d8d8", true)
+  Txt("YOU", Cx, Fy + 22, 11, "#aaa", 700)
+}
+
+function Studio(T, P) {
+  const Wx = 330, Wy = 120, Ww = 620, Wh = 380
+  const S = Ease(Seg(T, 0, 0.5))
+  X.save()
+  X.globalAlpha *= S
+  X.translate(0, (1 - S) * 20)
+  Window(Wx, Wy, Ww, Wh, "Baseplate - Roblox Studio")
+  X.strokeStyle = "rgba(255,255,255,0.15)"
+  X.lineWidth = 1
+  X.strokeRect(Wx + 10, Wy + 40, 130, Wh - 50)
+  for (let I = 0; I < 7; I++) {
+    const Ox = I % 3 === 0 ? 0 : 14
+    X.fillStyle = I === 2 ? "#fff" : "#6a6a6a"
+    X.fillRect(Wx + 20 + Ox, Wy + 54 + I * 22, 70 - Ox, 4)
+  }
+  const Vx = Wx + 150, Vw = Ww - 160, Vy = Wy + 40
+  X.save()
+  X.beginPath()
+  X.rect(Vx, Vy, Vw, Wh - 50)
+  X.clip()
+  const Hz = Vy + 100
+  X.strokeStyle = "rgba(255,255,255,0.18)"
+  for (let I = -10; I <= 10; I++) {
+    X.beginPath()
+    X.moveTo(Vx + Vw / 2 + I * 14, Hz)
+    X.lineTo(Vx + Vw / 2 + I * 90, Vy + Wh - 50)
+    X.stroke()
+  }
+  for (let I = 1; I < 8; I++) {
+    const Y = Hz + Math.pow(I / 7, 1.8) * (Wh - 150)
+    X.beginPath()
+    X.moveTo(Vx, Y)
+    X.lineTo(Vx + Vw, Y)
+    X.stroke()
+  }
+  const Cx = Vx + Vw / 2
+  const Parts = [[-120, 250, 34, 0.7], [-30, 205, 24, 1.1], [90, 240, 40, 1.5], [150, 185, 20, 2.0], [10, 290, 30, 2.4]]
+  Parts.forEach((Pt, I) => {
+    const A = Seg(T, Pt[3] - 0.4, Pt[3] + 0.4)
+    const Sc = Back(A)
+    if (A > 0) Cube(Cx + Pt[0], Hz + Pt[1] - 100 - (1 - Ease(A)) * 60, Pt[2] * Sc, Clamp(A * 3), I === 2 ? "rgba(255,255,255,0.22)" : null)
+  })
+  X.restore()
+  Txt("0 / 0 scripts", Wx + Ww - 70, Wy + Wh - 14, 11, "#666", 600)
+  X.restore()
+}
+
+function Week(T, P) {
+  const Days = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"]
+  const Bx = 640 - 3 * 108
+  for (let I = 0; I < 7; I++) {
+    const In = Back(Seg(T, I * 0.08, I * 0.08 + 0.4))
+    const X0 = Bx + I * 108
+    const Fall = T > 1.6 && I >= 2 ? Seg(T, 1.6 + (I - 2) * 0.07, 2.4) : 0
+    const Alpha = I < 2 ? 1 : 1 - Ease(Fall) * 0.78
+    X.save()
+    X.globalAlpha *= Alpha
+    X.translate(X0 + 40, 330 + Ease(Fall) * 40 * (I - 1))
+    X.rotate((I % 2 ? 1 : -1) * Ease(Fall) * 0.25)
+    X.scale(In, In)
+    X.strokeStyle = I === 2 && T > 0.9 ? "#fff" : "rgba(255,255,255,0.8)"
+    X.lineWidth = 2
+    X.fillStyle = "rgba(255,255,255,0.04)"
+    if (I === 2) Glow("#fff", 20 * Seg(T, 0.8, 1.4))
+    Round(-40, -40, 80, 80, 6)
+    X.fill()
+    X.stroke()
+    NoGlow()
+    Txt(Days[I], 0, 0, 26, "#fff", 800)
+    if (I < 2 && T > 0.7 + I * 0.25) {
+      const Ck = Seg(T, 0.7 + I * 0.25, 1.0 + I * 0.25)
+      X.strokeStyle = "#fff"
+      X.lineWidth = 3
+      X.beginPath()
+      X.moveTo(-14, 26)
+      X.lineTo(-14 + 8 * Ck, 26 + 6 * Ck)
+      if (Ck > 0.5) X.lineTo(-6 + 20 * (Ck - 0.5) * 2, 32 - 14 * (Ck - 0.5) * 2)
+      X.stroke()
+    }
+    X.restore()
+  }
+  Txt("MOTIVATION", Bx + 40, 430, 12, "#777", 700)
+  const G = Seg(T, 1.0, 1.9)
+  if (G > 0) {
+    X.save()
+    X.globalAlpha *= G
+    GlitchTxt("DAY 3", 640, 200, 64, 3 + Math.sin(T * 40) * 3 * (1 - G))
+    X.restore()
+  }
+}
+
+function Code(T, P) {
+  const Wx = 300, Wy = 130, Ww = 680, Wh = 360
+  Window(Wx, Wy, Ww, Wh, "Script - Studio")
+  const Lines = [
+    "local Part = workspace.Part",
+    "",
+    "Part.Touched:Connect(function(Hit)",
+    "  Part.Size = Vector3.new(4, 1, 4)",
+    "  Hit.Parent.Humanoid.Health = 0",
+    "end)"
+  ]
+  let Count = Math.floor(T * 30)
+  for (let I = 0; I < Lines.length; I++) {
+    const Shown = Lines[I].slice(0, Math.max(0, Count))
+    Count -= Lines[I].length + 2
+    X.font = `500 18px "JetBrains Mono", monospace`
+    X.textAlign = "left"
+    X.textBaseline = "middle"
+    X.fillStyle = "#555"
+    X.fillText(String(I + 1), Wx + 22, Wy + 62 + I * 30)
+    X.fillStyle = I === 4 ? "#fff" : "#c8c8c8"
+    X.fillText(Shown, Wx + 56, Wy + 62 + I * 30)
+  }
+  const Cursor = Math.floor(T * 3) % 2 === 0
+  if (Cursor && T < 3) {
+    X.fillStyle = "#fff"
+    X.fillRect(Wx + 56 + 10 * 6, Wy + 52, 2, 20)
+  }
+  const Out = Seg(T, 1.9, 2.4)
+  if (Out > 0) {
+    X.save()
+    X.globalAlpha *= Out
+    X.fillStyle = "rgba(0,0,0,0.85)"
+    X.strokeStyle = "rgba(255,255,255,0.6)"
+    Round(Wx + 30, Wy + 250, Ww - 60, 80, 6)
+    X.fill()
+    X.stroke()
+    Txt("OUTPUT", Wx + 62, Wy + 268, 11, "#777", 800, "left")
+    const Gl = Math.sin(T * 50) > 0.6 ? 4 : 1.5
+    GlitchTxt("Attempt to index nil with 'Humanoid'", Wx + Ww / 2, Wy + 302, 20, Gl)
+    X.restore()
+  }
+}
+
+function Projects(T, P) {
+  const Names = ["Obby.rbxl", "Tycoon.rbxl", "Simulator.rbxl", "Horror.rbxl", "Untitled.rbxl"]
+  Names.forEach((N, I) => {
+    const At = I * 0.55
+    const In = Ease(Seg(T, At, At + 0.4))
+    const Dead = Seg(T, At + 0.7, At + 1.1)
+    const Cx = 640 + (I - 2) * 30
+    const Cy = 160 + I * 70
+    X.save()
+    X.globalAlpha *= In * (1 - Dead * 0.65)
+    X.translate(Cx + (1 - In) * 160, Cy)
+    X.strokeStyle = "rgba(255,255,255,0.85)"
+    X.lineWidth = 2
+    X.fillStyle = "rgba(255,255,255,0.05)"
+    Round(-200, -26, 400, 52, 8)
+    X.fill()
+    X.stroke()
+    X.beginPath()
+    X.arc(-168, 0, 9, 0, 6.283)
+    X.stroke()
+    Txt(N, -140, 1, 20, "#fff", 700, "left")
+    Txt(`${Math.round(18 - I * 3)}% done`, 180, 1, 13, "#888", 600, "right")
+    if (Dead > 0) {
+      X.strokeStyle = "#fff"
+      X.beginPath()
+      X.moveTo(-190, 0)
+      X.lineTo(-190 + 380 * Ease(Dead), 0)
+      X.stroke()
+    }
+    X.restore()
+  })
+}
+
+function Attempts(T, P) {
+  const Cols = 12, Rows = 4
+  const Gx = 640 - Cols * 25, Gy = 190
+  const Count = Math.floor(Ease(Seg(T, 0.3, 3.0)) * 17)
+  Txt(`ATTEMPTS ${Count}`, 640, 140, 16, "#ddd", 800)
+  for (let R = 0; R < Rows; R++) {
+    for (let C = 0; C < Cols; C++) {
+      const N = R * Cols + C
+      const In = Back(Seg(T, N * 0.012, N * 0.012 + 0.4))
+      X.save()
+      X.translate(Gx + C * 50 + 22, Gy + R * 56 + 22)
+      X.scale(In, In)
+      X.strokeStyle = "rgba(255,255,255,0.5)"
+      X.lineWidth = 1.5
+      X.strokeRect(-20, -20, 40, 40)
+      if (N < Count) {
+        X.strokeStyle = "#fff"
+        X.lineWidth = 2.5
+        X.beginPath()
+        X.moveTo(-9, -9)
+        X.lineTo(9, 9)
+        X.moveTo(9, -9)
+        X.lineTo(-9, 9)
+        X.stroke()
+      }
+      X.restore()
+    }
+  }
+}
+
+function Counter(T, P) {
+  const Val = Math.min(9, 1 + Math.floor(Ease(Seg(T, 0.3, 2.6)) * 8.99))
+  const Frac = Clamp(Ease(Seg(T, 0.3, 2.6)) * 8.99 - (Val - 1))
+  const Digits = ["0", String(Val)]
+  Digits.forEach((D, I) => {
+    const Cx = 640 + (I ? 62 : -62)
+    X.save()
+    Glow("rgba(255,255,255,0.3)", 20)
+    X.strokeStyle = "#fff"
+    X.lineWidth = 2
+    X.fillStyle = "rgba(255,255,255,0.04)"
+    Round(Cx - 52, 190, 104, 170, 4)
+    X.fill()
+    X.stroke()
+    NoGlow()
+    X.beginPath()
+    X.rect(Cx - 52, 190, 104, 170)
+    X.clip()
+    const Roll = I && Val < 9 ? EaseIO(Frac) : 1
+    const Dy = I ? (1 - Roll) * 40 : 0
+    X.globalAlpha *= I ? 0.3 + 0.7 * Roll : 1
+    Txt(D, Cx, 278 - Dy, 120, "#fff", 800)
+    X.restore()
+  })
+  Txt("GAMES SHIPPED", 640, 410, 13, "#777", 800)
+}
+
+function Doors(T, P) {
+  const Bx = 640 - 4.5 * 78
+  const Lit = Ease(Seg(T, 0.9, 1.6))
+  for (let I = 0; I < 10; I++) {
+    const In = Back(Seg(T, I * 0.05, I * 0.05 + 0.35))
+    const Cx = Bx + I * 78
+    const Last = I === 9
+    X.save()
+    X.translate(Cx, 430)
+    X.scale(In, In)
+    if (Last) Glow("#fff", 30 * Lit)
+    X.strokeStyle = Last ? "#fff" : "rgba(255,255,255,0.7)"
+    X.lineWidth = Last ? 3 : 2
+    X.fillStyle = Last ? `rgba(255,255,255,${0.05 + 0.35 * Lit})` : "rgba(255,255,255,0.03)"
+    X.fillRect(-24, -100, 48, 100)
+    X.strokeRect(-24, -100, 48, 100)
+    NoGlow()
+    X.fillStyle = "#fff"
+    X.beginPath()
+    X.arc(12, -48, 2, 0, 6.283)
+    X.fill()
+    Txt(String(I + 1), 0, -122, 13, Last ? "#fff" : "#888", 700)
+    X.restore()
+  }
+  X.strokeStyle = "rgba(255,255,255,0.35)"
+  X.beginPath()
+  X.moveTo(120, 430)
+  X.lineTo(1160, 430)
+  X.stroke()
+  const Fx = Bx + 78 * (1 - Ease(Seg(T, 0.2, 1.1))) + 0
+  Fig(Bx + 78 + (Seg(T, 1.0, 2.2)) * 0, 430, 1.2, "#cfcfcf", false)
+  Txt("YOU", Bx + 78, 452, 11, "#aaa", 700)
+  const Beam = Lit
+  if (Beam > 0) {
+    const G = X.createLinearGradient(0, 330, 0, 120)
+    G.addColorStop(0, `rgba(255,255,255,${0.35 * Beam})`)
+    G.addColorStop(1, "rgba(255,255,255,0)")
+    X.fillStyle = G
+    X.beginPath()
+    X.moveTo(Bx + 9 * 78 - 24, 330)
+    X.lineTo(Bx + 9 * 78 + 24, 330)
+    X.lineTo(Bx + 9 * 78 + 70, 120)
+    X.lineTo(Bx + 9 * 78 - 70, 120)
+    X.fill()
+  }
+}
+
+function Crowd(T, P) {
+  const Cols = 9, Rows = 4
+  const Pick = 4 + 1 * Cols
+  const Out = Ease(Seg(T, 1.8, 2.8))
+  for (let R = Rows - 1; R >= 0; R--) {
+    for (let C = 0; C < Cols; C++) {
+      const N = R * Cols + C
+      const In = Back(Seg(T, N * 0.03, N * 0.03 + 0.4))
+      const Px = 640 + (C - 4) * 100 + (R % 2 ? 40 : 0) - 20
+      const Py = 270 + R * 52
+      const S = 0.8 + R * 0.2
+      const Chosen = N === Pick
+      if (Chosen && Out > 0) {
+        Fig(Px, Py - Out * 20, S * (1 + Out * 0.5) * In, "#fff", true)
+      } else {
+        X.save()
+        X.globalAlpha *= 1 - Out * 0.45
+        Fig(Px, Py + (1 - In) * 30, S * In, `rgb(${90 + R * 24},${90 + R * 24},${90 + R * 24})`, false)
+        X.restore()
+      }
+    }
+  }
+}
+
+function Lamp(T, P) {
+  const Cx = 640, Gy = 470
+  X.strokeStyle = "rgba(255,255,255,0.3)"
+  X.lineWidth = 1.5
+  X.beginPath()
+  X.moveTo(100, Gy)
+  X.lineTo(1180, Gy)
+  X.stroke()
+  const L = Ease(Seg(T, 0.2, 1.0))
+  const G = X.createLinearGradient(0, 120, 0, Gy)
+  G.addColorStop(0, `rgba(255,255,255,${0.28 * L})`)
+  G.addColorStop(1, `rgba(255,255,255,${0.03 * L})`)
+  X.fillStyle = G
+  X.beginPath()
+  X.moveTo(Cx - 40, 120)
+  X.lineTo(Cx + 40, 120)
+  X.lineTo(Cx + 190, Gy)
+  X.lineTo(Cx - 190, Gy)
+  X.fill()
+  X.strokeStyle = "#fff"
+  X.lineWidth = 3
+  Glow("#fff", 12 * L)
+  X.beginPath()
+  X.moveTo(Cx - 40, 120)
+  X.lineTo(Cx + 40, 120)
+  X.stroke()
+  NoGlow()
+  X.lineWidth = 2
+  X.strokeRect(Cx - 110, Gy - 120, 220, 6)
+  X.beginPath()
+  X.moveTo(Cx - 100, Gy - 114)
+  X.lineTo(Cx - 100, Gy)
+  X.moveTo(Cx + 100, Gy - 114)
+  X.lineTo(Cx + 100, Gy)
+  X.stroke()
+  X.strokeRect(Cx + 20, Gy - 190, 64, 44)
+  X.fillStyle = `rgba(255,255,255,${0.15 + 0.1 * Math.sin(T * 5)})`
+  X.fillRect(Cx + 24, Gy - 186, 56, 36)
+  Fig(Cx - 36, Gy - 6, 2.0 * Back(Seg(T, 0.5, 1.2)), "#fff", true)
+  const Min = 5 + Math.floor(Seg(T, 0.2, 2.5) * 0)
+  Txt("5:05 AM", 960, 190, 30, "#fff", 800)
+  const Blink = Math.abs(Math.sin(T * 0.9))
+  X.save()
+  X.translate(200, 230)
+  X.strokeStyle = "#fff"
+  X.lineWidth = 2
+  X.beginPath()
+  X.ellipse(0, 0, 44, 22 * Clamp(Blink * 1.4, 0.08, 1), 0, 0, 6.283)
+  X.stroke()
+  X.fillStyle = "#fff"
+  X.beginPath()
+  X.arc(Math.sin(T * 1.3) * 10, 0, 8 * Clamp(Blink * 1.4, 0.1, 1), 0, 6.283)
+  X.fill()
+  X.restore()
+  Txt("NO ONE", 200, 280, 11, "#777", 800)
+}
+
+function Finale(T, P) {
+  const A = Ease(Seg(T, 0.1, 0.8))
+  X.save()
+  Glow("rgba(255,255,255,0.55)", 28)
+  X.globalAlpha *= A
+  Txt("YOU'VE GOT", 640, 170 + (1 - A) * 18, 44, "#cfcfcf", 800)
+  const B = Back(Seg(T, 0.6, 1.4))
+  X.translate(640, 240)
+  X.scale(B, B)
+  Txt("SOME WORK TO DO.", 0, 0, 68, "#fff", 900)
+  X.restore()
+  const Gy = 500
+  X.strokeStyle = "rgba(255,255,255,0.35)"
+  X.lineWidth = 1.5
+  X.beginPath()
+  X.moveTo(160, Gy)
+  X.lineTo(1120, Gy)
+  X.stroke()
+  const S = Back(Seg(T, 1.2, 2.0))
+  Fig(500, Gy, 2.2 * S, "#7a7a7a", false)
+  const Walk = Ease(Seg(T, 2.2, 3.6)) * 70
+  Fig(780 - Walk, Gy, 2.6 * S, "#fff", true)
+  Txt("YOU", 500, Gy + 22, 11, "#888", 800)
+  Txt("FUTURE YOU", 780 - Walk, Gy + 22, 11, "#ddd", 800)
+}
+
+const Scenes = [Bell, Studio, Week, Code, Projects, Attempts, Counter, Doors, Crowd, Lamp, Finale]
+
+// Frame
+function Caption(T) {
+  for (const L of Timing.Lines) {
+    if (T < L.Start - 0.05 || T > L.End + 0.3) continue
+    const Words = L.Text.split(" ")
+    const Total = Words.reduce((A, W2) => A + W2.length + 2, 0)
+    const Dur = L.End - L.Start
+    let Acc = 0
+    const Starts = Words.map(W2 => {
+      const S = L.Start + (Acc / Total) * Dur
+      Acc += W2.length + 2
+      return S
+    })
+    const Chunks = []
+    for (let I = 0; I < Words.length; ) {
+      const N = Words.length - I === 4 ? 2 : Math.min(3, Words.length - I)
+      Chunks.push([I, I + N])
+      I += N
+    }
+    Chunks.forEach((Ch, Ci) => {
+      const Begin = Starts[Ch[0]]
+      const Finish = Ci + 1 < Chunks.length ? Starts[Chunks[Ci + 1][0]] : L.End + 0.3
+      if (T < Begin || T >= Finish) return
+      const Pop = Back(Seg(T, Begin, Begin + 0.16))
+      X.save()
+      X.translate(640, 640)
+      X.scale(0.9 + 0.1 * Pop, 0.9 + 0.1 * Pop)
+      X.font = `700 34px ${Font}`
+      const Parts = Words.slice(Ch[0], Ch[1])
+      const Widths = Parts.map(P2 => X.measureText(P2 + " ").width)
+      let Px = -Widths.reduce((A, B) => A + B, 0) / 2
+      Parts.forEach((P2, I) => {
+        const On = T >= Starts[Ch[0] + I]
+        X.fillStyle = On ? "#fff" : "rgba(255,255,255,0.35)"
+        if (On) Glow("rgba(255,255,255,0.4)", 10)
+        X.textAlign = "left"
+        X.textBaseline = "middle"
+        X.fillText(P2, Px, 0)
+        NoGlow()
+        Px += Widths[I]
+      })
+      X.restore()
+    })
+  }
+}
+
+function Frame(T) {
+  X.setTransform(1, 0, 0, 1, 0, 0)
+  X.globalAlpha = 1
+  X.fillStyle = "#040404"
+  X.fillRect(0, 0, W, H)
+  const Bg = X.createRadialGradient(W / 2, 330, 40, W / 2, 330, 560)
+  Bg.addColorStop(0, "#1a1a1a")
+  Bg.addColorStop(1, "#040404")
+  X.fillStyle = Bg
+  X.fillRect(0, 0, W, H)
+  for (const S of Stars) {
+    X.fillStyle = `rgba(255,255,255,${0.25 + 0.25 * Math.sin(T * 1.4 + S.P)})`
+    X.fillRect(S.X, (S.Y + T * 3) % H, S.R, S.R)
+  }
+  const Lines = Timing.Lines
+  let Idx = 0
+  for (let I = 0; I < Lines.length; I++) if (T >= Lines[I].Start - 0.5) Idx = I
+  const A = Idx === 0 ? 0 : Lines[Idx].Start - 0.5
+  const B = Idx + 1 < Lines.length ? Lines[Idx + 1].Start - 0.5 : Timing.Total
+  const Local = T - A
+  const Fade = Math.min(Seg(Local, 0, 0.35), 1 - Seg(Local, B - A - 0.25, B - A) * (Idx + 1 < Lines.length ? 1 : 0))
+  X.save()
+  const Zoom = 1 + 0.025 * Seg(T, 0, Timing.Total)
+  X.translate(W / 2, H / 2)
+  X.scale(Zoom, Zoom)
+  X.translate(-W / 2, -H / 2)
+  X.globalAlpha = Fade
+  Scenes[Idx](Local, Seg(Local, 0, B - A))
+  X.globalAlpha = 1
+  Tag(Lines[Idx].Tag, Seg(Local, 0.15, 0.55))
+  X.restore()
+  Caption(T)
+  const Vg = X.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 760)
+  Vg.addColorStop(0, "rgba(0,0,0,0)")
+  Vg.addColorStop(1, "rgba(0,0,0,0.55)")
+  X.fillStyle = Vg
+  X.fillRect(0, 0, W, H)
+}
+
+window.Setup = Data => { Timing = Data }
+window.Frame = Frame
+</script>
+</body>
+</html>
