@@ -1,65 +1,65 @@
 {
- "Total": 33.072,
+ "Total": 29.936,
  "Lines": [
   {
-   "Text": "Everyone wants to make a hit Roblox game.",
+   "Text": "Everyone wants a hit Roblox game.",
    "Tag": "THE DREAM",
    "Start": 0.9,
-   "End": 3.311
+   "End": 2.841
   },
   {
-   "Text": "But almost nobody finishes their first one.",
+   "Text": "Almost nobody finishes one.",
    "Tag": "THE TRUTH",
-   "Start": 3.761,
-   "End": 6.214
+   "Start": 3.291,
+   "End": 4.977
   },
   {
-   "Text": "Day one, you're pumped. By day three, your script is broken.",
+   "Text": "Day one, you're pumped. Day three, the script breaks.",
    "Tag": "DAY 3",
-   "Start": 6.664,
-   "End": 10.12
+   "Start": 5.427,
+   "End": 8.093
   },
   {
-   "Text": "And that one error makes you think you're not cut out for this.",
+   "Text": "One error. And you think you're not cut out for this.",
    "Tag": "THE BUG",
-   "Start": 10.57,
-   "End": 13.535
+   "Start": 8.543,
+   "End": 10.89
   },
   {
-   "Text": "You are. Every big game started out ugly.",
+   "Text": "You are. Every big game started ugly.",
    "Tag": "KEEP BUILDING",
-   "Start": 13.985,
-   "End": 16.481
+   "Start": 11.34,
+   "End": 13.537
   },
   {
    "Text": "Your first game won't blow up. Neither will your ninth.",
    "Tag": "ATTEMPTS",
-   "Start": 16.931,
-   "End": 19.854
+   "Start": 13.987,
+   "End": 16.803
   },
   {
    "Text": "But your tenth?",
    "Tag": "FIND OUT",
-   "Start": 20.304,
-   "End": 21.285
+   "Start": 17.253,
+   "End": 18.192
   },
   {
-   "Text": "Discipline is opening Studio on the days you don't feel like it.",
+   "Text": "Discipline is opening Studio when you don't feel like it.",
    "Tag": "DISCIPLINE",
-   "Start": 21.735,
-   "End": 25.362
+   "Start": 18.642,
+   "End": 21.522
   },
   {
-   "Text": "Most people quit. Be the one who keeps going.",
+   "Text": "Most people quit. Be the one who doesn't.",
    "Tag": "YOUR CHOICE",
-   "Start": 25.812,
-   "End": 28.479
+   "Start": 21.972,
+   "End": 24.148
   },
   {
-   "Text": "You've got some work to do.",
+   "Text": "So stop waiting. Open Studio. Start now.",
    "Tag": "",
-   "Start": 28.929,
-   "End": 30.422
+   "Start": 24.598,
+   "End": 27.286
   }
  ]
 }
