@@ -1,12 +1,38 @@
 [
-  {"Text": "Everyone wants a hit Roblox game.", "Tag": "THE DREAM"},
-  {"Text": "Almost nobody finishes one.", "Tag": "THE TRUTH"},
-  {"Text": "Day one, you're pumped. Day three, the script breaks.", "Tag": "DAY 3"},
-  {"Text": "One error. And you think you're not cut out for this.", "Tag": "THE BUG"},
-  {"Text": "You are. Every big game started ugly.", "Tag": "KEEP BUILDING"},
-  {"Text": "Your first game won't blow up. Neither will your ninth.", "Tag": "ATTEMPTS"},
-  {"Text": "But your tenth?", "Tag": "FIND OUT"},
-  {"Text": "Discipline is opening Studio when you don't feel like it.", "Tag": "DISCIPLINE"},
-  {"Text": "Most people quit. Be the one who doesn't.", "Tag": "YOUR CHOICE"},
-  {"Text": "So stop waiting. Open Studio. Start now.", "Tag": ""}
+ {
+  "Text": "Everyone wants a hit Roblox game.",
+  "Tag": "THE DREAM"
+ },
+ {
+  "Text": "Day one, you're pumped. Day three, the script breaks.",
+  "Tag": "DAY 3"
+ },
+ {
+  "Text": "One error. And you think you're not cut out for this.",
+  "Tag": "THE BUG"
+ },
+ {
+  "Text": "You are. Every big game started ugly.",
+  "Tag": "KEEP BUILDING"
+ },
+ {
+  "Text": "Your first game won't blow up. Neither will your ninth.",
+  "Tag": "ATTEMPTS"
+ },
+ {
+  "Text": "But your tenth?",
+  "Tag": "FIND OUT"
+ },
+ {
+  "Text": "Discipline is opening Studio when you don't feel like it.",
+  "Tag": "DISCIPLINE"
+ },
+ {
+  "Text": "Most people quit. Be the one who doesn't.",
+  "Tag": "YOUR CHOICE"
+ },
+ {
+  "Text": "So stop waiting. Open Studio. Start now.",
+  "Tag": ""
+ }
 ]

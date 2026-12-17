@@ -1,65 +1,59 @@
 {
- "Total": 29.936,
+ "Total": 30.367,
  "Lines": [
   {
    "Text": "Everyone wants a hit Roblox game.",
    "Tag": "THE DREAM",
-   "Start": 0.9,
-   "End": 2.841
-  },
-  {
-   "Text": "Almost nobody finishes one.",
-   "Tag": "THE TRUTH",
-   "Start": 3.291,
-   "End": 4.977
+   "Start": 0.7,
+   "End": 2.769
   },
   {
    "Text": "Day one, you're pumped. Day three, the script breaks.",
    "Tag": "DAY 3",
-   "Start": 5.427,
-   "End": 8.093
+   "Start": 3.389,
+   "End": 6.312
   },
   {
    "Text": "One error. And you think you're not cut out for this.",
    "Tag": "THE BUG",
-   "Start": 8.543,
-   "End": 10.89
+   "Start": 6.932,
+   "End": 9.471
   },
   {
    "Text": "You are. Every big game started ugly.",
    "Tag": "KEEP BUILDING",
-   "Start": 11.34,
-   "End": 13.537
+   "Start": 10.091,
+   "End": 12.416
   },
   {
    "Text": "Your first game won't blow up. Neither will your ninth.",
    "Tag": "ATTEMPTS",
-   "Start": 13.987,
-   "End": 16.803
+   "Start": 13.036,
+   "End": 15.959
   },
   {
    "Text": "But your tenth?",
    "Tag": "FIND OUT",
-   "Start": 17.253,
-   "End": 18.192
+   "Start": 16.579,
+   "End": 17.56
   },
   {
    "Text": "Discipline is opening Studio when you don't feel like it.",
    "Tag": "DISCIPLINE",
-   "Start": 18.642,
-   "End": 21.522
+   "Start": 18.18,
+   "End": 21.316
   },
   {
    "Text": "Most people quit. Be the one who doesn't.",
    "Tag": "YOUR CHOICE",
-   "Start": 21.972,
-   "End": 24.148
+   "Start": 21.936,
+   "End": 24.325
   },
   {
    "Text": "So stop waiting. Open Studio. Start now.",
    "Tag": "",
-   "Start": 24.598,
-   "End": 27.286
+   "Start": 24.945,
+   "End": 27.847
   }
  ]
 }
