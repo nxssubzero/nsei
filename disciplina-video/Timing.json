@@ -1,65 +1,65 @@
 {
- "Total": 32.399,
+ "Total": 33.072,
  "Lines": [
   {
-   "Text": "Everyone wants a successful Roblox game.",
+   "Text": "Everyone wants to make a hit Roblox game.",
    "Tag": "THE DREAM",
    "Start": 0.9,
-   "End": 3.547
+   "End": 3.311
   },
   {
-   "Text": "But most people never finish one.",
+   "Text": "But almost nobody finishes their first one.",
    "Tag": "THE TRUTH",
-   "Start": 3.997,
-   "End": 6.087
+   "Start": 3.761,
+   "End": 6.214
   },
   {
-   "Text": "Day one, you're hyped. Day three, the script breaks.",
+   "Text": "Day one, you're pumped. By day three, your script is broken.",
    "Tag": "DAY 3",
-   "Start": 6.537,
-   "End": 10.113
+   "Start": 6.664,
+   "End": 10.12
   },
   {
-   "Text": "And that bug feels like proof you're not good enough.",
+   "Text": "And that one error makes you think you're not cut out for this.",
    "Tag": "THE BUG",
-   "Start": 10.563,
-   "End": 13.465
+   "Start": 10.57,
+   "End": 13.535
   },
   {
-   "Text": "It's not. Every great game started out ugly.",
+   "Text": "You are. Every big game started out ugly.",
    "Tag": "KEEP BUILDING",
-   "Start": 13.915,
-   "End": 16.899
+   "Start": 13.985,
+   "End": 16.481
   },
   {
-   "Text": "Your first game won't hit. Neither will your ninth.",
+   "Text": "Your first game won't blow up. Neither will your ninth.",
    "Tag": "ATTEMPTS",
-   "Start": 17.349,
-   "End": 20.135
+   "Start": 16.931,
+   "End": 19.854
   },
   {
    "Text": "But your tenth?",
    "Tag": "FIND OUT",
-   "Start": 20.585,
-   "End": 21.479
+   "Start": 20.304,
+   "End": 21.285
   },
   {
-   "Text": "Discipline is opening Studio when you don't feel like it.",
+   "Text": "Discipline is opening Studio on the days you don't feel like it.",
    "Tag": "DISCIPLINE",
-   "Start": 21.929,
-   "End": 24.843
+   "Start": 21.735,
+   "End": 25.362
   },
   {
-   "Text": "Most people stop. Be the one who doesn't.",
+   "Text": "Most people quit. Be the one who keeps going.",
    "Tag": "YOUR CHOICE",
-   "Start": 25.293,
-   "End": 27.639
+   "Start": 25.812,
+   "End": 28.479
   },
   {
    "Text": "You've got some work to do.",
    "Tag": "",
-   "Start": 28.089,
-   "End": 29.749
+   "Start": 28.929,
+   "End": 30.422
   }
  ]
 }
