@@ -146,6 +146,31 @@ function Window(Px, Py, Pw, Ph, Title) {
 }
 
 // Scenes
+function Visits(T, P) {
+  const V = Math.floor(1000000 * Math.pow(Ease(Seg(T, 0.3, 3.2)), 2.2))
+  Txt(V.toLocaleString("en-US"), 640, 250, 96, "#fff", 800)
+  Txt("TOTAL VISITS", 640, 320, 14, "#888", 800)
+  X.strokeStyle = "rgba(255,255,255,0.3)"
+  X.lineWidth = 1.5
+  X.beginPath()
+  X.moveTo(300, 560)
+  X.lineTo(980, 560)
+  X.stroke()
+  X.strokeStyle = "#fff"
+  X.lineWidth = 3
+  Glow("#fff", 14)
+  X.beginPath()
+  const End = Ease(Seg(T, 0.3, 3.2))
+  for (let I = 0; I <= 60 * End; I++) {
+    const U = I / 60
+    const Px = 300 + U * 680
+    const Py = 560 - Math.pow(U, 2.2) * 190
+    I ? X.lineTo(Px, Py) : X.moveTo(Px, Py)
+  }
+  X.stroke()
+  NoGlow()
+}
+
 function Bell(T, P) {
   const Cx = 640, Base = 470
   const Draw = Seg(T, 0.1, 1.6)
@@ -561,7 +586,7 @@ function Finale(T, P) {
   Txt("FUTURE YOU", 780 - Walk, Gy + 22, 11, "#ddd", 800)
 }
 
-const Scenes = [Bell, Studio, Week, Code, Projects, Attempts, Counter, Doors, Crowd, Lamp, Finale]
+const Scenes = [Visits, Projects, Week, Code, Studio, Counter, Doors, Lamp, Crowd, Finale]
 
 // Frame
 function Caption(T) {
