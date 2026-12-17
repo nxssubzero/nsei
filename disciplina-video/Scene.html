@@ -39,18 +39,29 @@ function NoGlow() {
 }
 
 function Fig(Px, Py, S, Color, Lit) {
+  const K = S * 0.55
+  const Hy = Py - 24 * K
+  const Sy = Hy - 22 * K
   X.save()
+  X.strokeStyle = Color
   X.fillStyle = Color
-  if (Lit) Glow("#fff", 26)
+  X.lineWidth = Math.max(2, 4 * K)
+  X.lineCap = "round"
+  if (Lit) Glow("#fff", 24)
   X.beginPath()
-  X.arc(Px, Py - 28 * S, 7.5 * S, 0, 6.283)
-  X.fill()
+  X.moveTo(Px, Hy)
+  X.lineTo(Px, Sy)
+  X.moveTo(Px, Hy)
+  X.lineTo(Px - 8 * K, Py)
+  X.moveTo(Px, Hy)
+  X.lineTo(Px + 8 * K, Py)
+  X.moveTo(Px, Sy + 2 * K)
+  X.lineTo(Px - 14 * K, Sy + 20 * K)
+  X.moveTo(Px, Sy + 2 * K)
+  X.lineTo(Px + 14 * K, Sy + 20 * K)
+  X.stroke()
   X.beginPath()
-  X.moveTo(Px - 11 * S, Py)
-  X.lineTo(Px - 8 * S, Py - 17 * S)
-  X.quadraticCurveTo(Px, Py - 23 * S, Px + 8 * S, Py - 17 * S)
-  X.lineTo(Px + 11 * S, Py)
-  X.closePath()
+  X.arc(Px, Sy - 11 * K, 9 * K, 0, 6.283)
   X.fill()
   X.restore()
 }
