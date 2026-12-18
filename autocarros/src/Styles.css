@@ -143,3 +143,6 @@ button:active { transform: scale(.95); transition: transform .12s; }
 }
 .Cab, #Corpo > h2 { user-select: none; -webkit-user-select: none; }
 #Folha.Arrasta { user-select: none; }
+#Menu.Toca { touch-action: none; }
+#Menu.Toca #Lente { background: rgba(255, 255, 255, .55); box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px rgba(255, 255, 255, .5), 0 8px 26px rgba(8, 20, 40, .3); -webkit-backdrop-filter: blur(6px) saturate(2); backdrop-filter: blur(6px) saturate(2); }
+#Lente { will-change: transform; }

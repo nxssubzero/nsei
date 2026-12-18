@@ -790,18 +790,64 @@ Corpo.addEventListener("click", E => {
   }
 })
 
-document.getElementById("Menu").addEventListener("click", E => {
-  const B = E.target.closest("button")
-  if (!B) return
+const Menu = document.getElementById("Menu")
+const Lente = document.getElementById("Lente")
+const Abas = ["Mapa", "Perto", "Linhas", "Avisos"]
+let Dedo = null
+
+const IrAba = Nome => {
   if (LinhaAtiva) SairLinha()
   Refresh = null
   Pedido = null
-  Aba(B.dataset.aba)
-  if (B.dataset.aba == "Mapa") Fechar()
-  if (B.dataset.aba == "Perto") VerPerto()
-  if (B.dataset.aba == "Linhas") VerLinhas()
-  if (B.dataset.aba == "Avisos") VerAvisos()
+  Aba(Nome)
+  if (Nome == "Mapa") Fechar()
+  if (Nome == "Perto") VerPerto()
+  if (Nome == "Linhas") VerLinhas()
+  if (Nome == "Avisos") VerAvisos()
+}
+
+Menu.addEventListener("click", E => {
+  const B = E.target.closest("button")
+  if (B) IrAba(B.dataset.aba)
 })
+
+Menu.addEventListener("touchstart", E => {
+  const R = Menu.getBoundingClientRect()
+  Dedo = { X: E.touches[0].clientX, U: E.touches[0].clientX, Perto: false, Larg: (R.width - 24) / 4, Esq: R.left + 6, Atual: Abas.findIndex(A => document.querySelector(`#Menu [data-aba="${A}"]`).classList.contains("On")) }
+}, { passive: true })
+
+Menu.addEventListener("touchmove", E => {
+  if (!Dedo) return
+  const X = E.touches[0].clientX
+  if (!Dedo.Perto && Math.abs(X - Dedo.X) < 8) return
+  E.preventDefault()
+  if (!Dedo.Perto) Menu.classList.add("Toca")
+  Dedo.Perto = true
+  const Passo = Dedo.Larg + 4
+  const Px = Math.min(3 * Passo, Math.max(0, X - Dedo.Esq - Dedo.Larg / 2))
+  const Esticar = Math.min(0.25, Math.abs(X - Dedo.U) * 0.02)
+  Dedo.U = X
+  Lente.style.transition = "none"
+  Lente.style.transform = `translateX(${Px}px) scale(${1.1 + Esticar}, 1.1)`
+  document.querySelectorAll("#Menu button").forEach((B, I) => B.classList.toggle("On", I == Math.round(Px / Passo)))
+  Dedo.N = Math.round(Px / Passo)
+}, { passive: false })
+
+const Largou = E => {
+  if (!Dedo) return
+  const Foi = Dedo.Perto
+  const N = Dedo.N
+  Dedo = null
+  Menu.classList.remove("Toca")
+  if (!Foi) return
+  E.preventDefault()
+  Lente.style.transition = ""
+  Lente.style.transform = ""
+  IrAba(Abas[N])
+}
+
+Menu.addEventListener("touchend", Largou)
+Menu.addEventListener("touchcancel", Largou)
 
 document.getElementById("Localizar").onclick = () => {
   if (Pos) Voar(Pos, 16)
