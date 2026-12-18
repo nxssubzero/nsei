@@ -1,4 +1,4 @@
-const Nome = "autocarros-v10"
+const Nome = "autocarros-v11"
 const Base = ["./", "index.html", "manifest.json", "src/Main.js", "src/Api.js", "src/Styles.css", "lib/maplibre-gl.js", "lib/maplibre-gl.css", "icon-192.png", "icon-512.png"]
 
 self.addEventListener("install", E => {

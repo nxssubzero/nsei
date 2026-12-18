@@ -280,8 +280,8 @@ const Carregar = async () => {
   Veiculos.forEach(V => {
     const L1 = Linhas[V.line_id]
     V.Nome = L1 ? L1.short_name : V.line_id
-    V.Cor = L1 ? L1.color : "#444"
-    V.Txt = L1 ? L1.text_color : "#fff"
+    V.Cor = "#ffc928"
+    V.Txt = "#16202a"
     const Velho = Velhos[V.id]
     V.Ant = Velho && Date.now() - Velho.Quando < 3000 ? Velho.Atual : [V.lon, V.lat]
     V.Atual = V.Ant
@@ -919,9 +919,9 @@ const Onibus = Cor => {
   X.fill()
   X.shadowColor = "transparent"
   X.lineWidth = 4
-  X.strokeStyle = "#fff"
+  X.strokeStyle = "#8a6a00"
   X.stroke()
-  X.fillStyle = "rgba(255, 255, 255, .24)"
+  X.fillStyle = "rgba(255, 255, 255, .3)"
   X.beginPath()
   X.roundRect(22, 42, 28, 66, 7)
   X.fill()
@@ -947,13 +947,13 @@ Mapa.addLayer({ id: "rota", type: "line", source: "linha", filter: ["==", ["get"
 Mapa.addLayer({ id: "rota-passos", type: "line", source: "linha", filter: ["==", ["get", "t"], "p"], layout: { "line-cap": "round" }, paint: { "line-color": "#1a73e8", "line-width": 4, "line-dasharray": [0.1, 2] } })
 Mapa.addLayer({ id: "paragens", type: "circle", source: "paragens", minzoom: 14.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 3, 18, 7], "circle-color": "#fff", "circle-stroke-color": "#46515c", "circle-stroke-width": 2 } })
 Mapa.addLayer({ id: "rota-pontos", type: "circle", source: "linha", filter: ["==", ["get", "t"], "s"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7], "circle-color": "#fff", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 3 } })
-Mapa.addLayer({ id: "bus-ponto", type: "circle", source: "bus", maxzoom: 12.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12.5, 5], "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } })
+Mapa.addLayer({ id: "bus-ponto", type: "circle", source: "bus", maxzoom: 12.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12.5, 5], "circle-color": ["get", "c"], "circle-stroke-color": "#8a6a00", "circle-stroke-width": 1.2 } })
 Mapa.addLayer({ id: "bus", type: "symbol", source: "bus", minzoom: 12.5, layout: { "icon-image": ["concat", "b", ["get", "c"]], "icon-rotate": ["get", "r"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.28, 14, 0.48, 16, 0.85, 18, 1.2] } })
-Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15.2, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15.2, 8, 17, 11], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#fff", "text-halo-color": ["get", "c"], "text-halo-width": 1.6 } })
+Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15.2, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15.2, 8, 17, 11], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": ["get", "t"], "text-halo-color": ["get", "c"], "text-halo-width": 1.6 } })
 
 const [ListaLinhas, ListaParagens] = await Promise.all([GetLines(), GetStops()])
 Linhas = Object.fromEntries(ListaLinhas.map(X => [X.id, X]))
-new Set([...ListaLinhas.map(X => X.color), "#444"]).forEach(C => Mapa.addImage("b" + C, Onibus(C), { pixelRatio: 2 }))
+Mapa.addImage("b#ffc928", Onibus("#ffc928"), { pixelRatio: 2 })
 Paragens = ListaParagens.map(([Id, Nome, Lat, Lon]) => ({ Id, Nome, Lat, Lon, Norm: Tirar(Nome) }))
 ListaParagens.forEach(([Id, , , , Pids], I) => Pids.forEach(Pid => {
   if (!PadraoParagens.has(Pid)) PadraoParagens.set(Pid, [])
