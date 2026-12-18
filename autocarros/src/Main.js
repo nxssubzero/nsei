@@ -17,6 +17,7 @@ Mapa.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-le
 Mapa.touchZoomRotate.disableRotation()
 
 const Padroes = {}
+const PadraoParagens = new Map()
 const Pinos = []
 const Marcas = []
 const Vazio = { type: "FeatureCollection", features: [] }
@@ -111,7 +112,7 @@ const Aba = Nome => {
 
 // Vehicles
 const Filtrar = () => {
-  const F = LinhaAtiva ? ["==", ["get", "l"], LinhaAtiva] : null
+  const F = LinhaAtiva ? ["in", ["get", "l"], ["literal", [].concat(LinhaAtiva)]] : null
   ;["bus", "bus-nome", "bus-seta"].forEach(I => Mapa.setFilter(I, F))
 }
 
@@ -363,17 +364,64 @@ const Segundos = H => {
   return A * 3600 + B * 60
 }
 
+const Quando = Unix => {
+  const Min = Minutos(Unix)
+  return Min < 1 ? "Agora" : Min < 60 ? Min + " min" : Hora(Unix)
+}
+
 const MostrarOpcoes = () => {
   Abrir(`
     <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">A partir de onde estás agora</div></div><button class="Fechar" data-fechar>×</button></div>
     ${Opcoes.length ? Opcoes.map((O, I) => {
-      const Min = Minutos(O.Unix)
-      return `<button class="Linha" data-rota="${I}">${Emb(O.Linha)}
-        <div><div class="Nome">Para ${O.Cab}</div><div class="Det">A pé ${Andar(O.Embarque.D)} min até ${O.Embarque.P.Nome}</div><div class="Det">Sai em ${O.Desembarque.P.Nome}</div></div>
-        <div class="Tempo ${O.Vivo ? "Vivo" : ""}">${Min < 1 ? "Agora" : Min < 60 ? Min + " min" : Hora(O.Unix)}<small>${O.Vivo ? "tempo real" : "previsto"}</small></div>
+      const A = O.Pernas[0]
+      const B = O.Pernas[O.Pernas.length - 1]
+      return `<button class="Linha" data-rota="${I}">
+        <div>
+          <div class="Nome">${O.Pernas.map(X => Emb(X.Linha)).join(`<span class="Seta">›</span>`)}</div>
+          <div class="Det">A pé ${Andar(A.Ini.D)} min até ${A.Ini.P.Nome}</div>
+          <div class="Det">${O.Pernas.length > 1 ? "Troca em " + A.Fim.P.Nome : "Sai em " + B.Fim.P.Nome}</div>
+        </div>
+        <div class="Tempo ${A.Vivo ? "Vivo" : ""}">${Quando(A.Unix)}<small>chegas ${Hora(O.Chegada / 1000)}</small></div>
       </button>`
-    }).join("") : `<p class="Vazio">Não encontrei autocarros diretos entre onde estás e este destino. Ainda não faço transbordos.</p>`}
+    }).join("") : `<p class="Vazio">Não encontrei ligações da Carris Metropolitana, diretas ou com uma troca, para este destino. Pode ser preciso usar Metro ou Carris Lisboa, que a app ainda não cobre.</p>`}
   `)
+}
+
+const Trocas = async (Saidas, Chegam, Fim) => {
+  const Perto = (A, B) => Math.abs(A.Lat - B.Lat) < 0.003 && Math.abs(A.Lon - B.Lon) < 0.004 && Metros([A.Lat, A.Lon], [B.Lat, B.Lon]) < 250
+  const Total = Metros(Pos, Fim)
+  const Pares = []
+  for (const Sai of Saidas.values()) for (const X of PadraoParagens.get(Sai.Padrao) || []) {
+    if (X.Id == Sai.Ini.P.Id || Metros([X.Lat, X.Lon], Fim) > Total) continue
+    for (const [Id, F] of Chegam) {
+      if (Id == Sai.Padrao) continue
+      for (const Y of PadraoParagens.get(Id) || []) {
+        if (Y.Id == F.P.Id || !Perto(X, Y)) continue
+        Pares.push({ Sai, Id, F, X, Y, Nota: Metros(Pos, [X.Lat, X.Lon]) + Metros([X.Lat, X.Lon], [Y.Lat, Y.Lon]) * 3 + Metros([Y.Lat, Y.Lon], Fim) })
+      }
+    }
+  }
+  const Unicos = new Map()
+  Pares.sort((A, B) => A.Nota - B.Nota).forEach(P => {
+    const Chave = P.Sai.Padrao + "|" + P.Id
+    if (!Unicos.has(Chave)) Unicos.set(Chave, P)
+  })
+  const Melhores = [...Unicos.values()].slice(0, 10)
+  const Ids = [...new Set(Melhores.flatMap(P => [P.X.Id, P.Y.Id]))]
+  const Lista = Object.fromEntries(await Promise.all(Ids.map(async I => [I, await GetArrivals(I)])))
+  const Fora = []
+  for (const P of Melhores) {
+    const Em = Lista[P.X.Id].find(C => Short(C.pattern_id) == P.Sai.Padrao)
+    const Seg = Lista[P.Y.Id].filter(C => Short(C.pattern_id) == P.Id)
+    if (!Em || Em.stop_sequence <= P.Sai.Seq || !Seg.length || Seg[0].stop_sequence >= P.F.Seq) continue
+    const Passa = Math.max(P.Sai.Unix * 1000, Date.now() + Andar(P.Sai.Ini.D) * 60000) + (Em.stop_sequence - P.Sai.Seq) * 100000 + Andar(Metros([P.X.Lat, P.X.Lon], [P.Y.Lat, P.Y.Lon])) * 60000
+    const Prox = Seg.map(C => ({ C, Unix: C.estimated_arrival_unix || C.scheduled_arrival_unix })).filter(C => C.Unix * 1000 >= Passa && C.Unix * 1000 - Passa < 2700000).sort((A, B) => A.Unix - B.Unix)[0]
+    if (!Prox) continue
+    const Perna1 = { ...P.Sai, Fim: { P: P.X, D: 0, Seq: Em.stop_sequence } }
+    const Perna2 = { Padrao: P.Id, Linha: Short(Prox.C.line_id), Cab: Prox.C.headsign, Ini: { P: P.Y, D: Metros([P.X.Lat, P.X.Lon], [P.Y.Lat, P.Y.Lon]) }, Seq: Seg[0].stop_sequence, Unix: Prox.Unix, Vivo: !!Prox.C.estimated_arrival_unix, Fim: P.F }
+    Fora.push({ Pernas: [Perna1, Perna2], Chegada: Prox.Unix * 1000 + (P.F.Seq - Seg[0].stop_sequence) * 100000 + Andar(P.F.D) * 60000 })
+  }
+  return Fora
 }
 
 const Planear = async Alvo => {
@@ -383,67 +431,77 @@ const Planear = async Alvo => {
   Pedido = null
   if (LinhaAtiva) SairLinha()
   Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><p class="Vazio">A procurar ligações…</p>`)
+  const Fim = [Alvo.Lat, Alvo.Lon]
   const Perto = (Ponto, Raio, N) => Paragens.map(P => ({ P, D: Metros(Ponto, [P.Lat, P.Lon]) })).filter(X => X.D < Raio).sort((A, B) => A.D - B.D).slice(0, N)
   const Ini = Perto(Pos, 700, 6)
-  const Fim = Perto([Alvo.Lat, Alvo.Lon], 800, 8)
-  const Dados = await Promise.all([...Ini, ...Fim].map(X => GetArrivals(X.P.Id)))
+  const Dest = Perto(Fim, 800, 8)
+  const Dados = await Promise.all([...Ini, ...Dest].map(X => GetArrivals(X.P.Id)))
   const Chegam = new Map()
-  Fim.forEach((X, I) => Dados[Ini.length + I].forEach(C => {
+  Dest.forEach((X, I) => Dados[Ini.length + I].forEach(C => {
     const Id = Short(C.pattern_id)
     const Atual = Chegam.get(Id)
     if (!Atual || X.D < Atual.D) Chegam.set(Id, { ...X, Seq: C.stop_sequence })
   }))
-  const Melhor = new Map()
+  const Saidas = new Map()
   Ini.forEach((X, I) => Dados[I].forEach(C => {
     const Id = Short(C.pattern_id)
-    const F = Chegam.get(Id)
     const Unix = C.estimated_arrival_unix || C.scheduled_arrival_unix
-    if (!F || F.Seq <= C.stop_sequence || Minutos(Unix) < Andar(X.D) - 1) return
-    const Atual = Melhor.get(Id)
-    if (!Atual || Unix < Atual.Unix) Melhor.set(Id, { Padrao: Id, Linha: Short(C.line_id), Cab: C.headsign, Embarque: X, Seq: C.stop_sequence, Desembarque: F, Unix, Vivo: !!C.estimated_arrival_unix })
+    if (Minutos(Unix) < Andar(X.D) - 1) return
+    const Atual = Saidas.get(Id)
+    if (!Atual || Unix < Atual.Unix) Saidas.set(Id, { Padrao: Id, Linha: Short(C.line_id), Cab: C.headsign, Ini: X, Seq: C.stop_sequence, Unix, Vivo: !!C.estimated_arrival_unix })
   }))
-  Opcoes = [...Melhor.values()].sort((A, B) => A.Unix - B.Unix).slice(0, 8)
+  const Lista = []
+  for (const [Id, Sai] of Saidas) {
+    const F = Chegam.get(Id)
+    if (!F || F.Seq <= Sai.Seq) continue
+    Lista.push({ Pernas: [{ ...Sai, Fim: F }], Chegada: Math.max(Sai.Unix * 1000, Date.now() + Andar(Sai.Ini.D) * 60000) + ((F.Seq - Sai.Seq) * 100 + Andar(F.D) * 60) * 1000 })
+  }
+  if (Lista.length < 4) Lista.push(...await Trocas(Saidas, Chegam, Fim))
+  Opcoes = Lista.sort((A, B) => A.Chegada - B.Chegada).slice(0, 8)
   if (Destino == Alvo) MostrarOpcoes()
 }
 
 const VerRota = async I => {
   const O = Opcoes[I]
-  const L1 = Linhas[O.Linha]
-  const Cor = L1 ? L1.color : "#444"
-  LinhaAtiva = O.Linha
+  const Pernas = O.Pernas
+  LinhaAtiva = Pernas.map(X => X.Linha)
   Filtrar()
   LimparLinha()
-  const P = Padroes[O.Padrao] || (Padroes[O.Padrao] = await GetPattern(O.Padrao))
-  const F = await GetShape(P.shape_id)
-  if (LinhaAtiva != O.Linha) return
-  const Ini = O.Embarque.P
-  const Fim = O.Desembarque.P
+  const Pads = await Promise.all(Pernas.map(async X => Padroes[X.Padrao] || (Padroes[X.Padrao] = await GetPattern(X.Padrao))))
+  const Formas = await Promise.all(Pads.map(X => GetShape(X.shape_id)))
+  if (!LinhaAtiva || LinhaAtiva[0] != Pernas[0].Linha) return
   const Reta = (A, B) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[A[1], A[0]], [B[1], B[0]]] }, properties: { t: "p" } })
   const Parag = (P, C) => ({ type: "Feature", geometry: { type: "Point", coordinates: [P.Lon, P.Lat] }, properties: { t: "s", c: C, i: P.Id } })
-  Mapa.getSource("linha").setData({
-    type: "FeatureCollection",
-    features: [
-      { type: "Feature", geometry: F.geojson.geometry, properties: { t: "l", c: Cor } },
-      Reta(Pos, [Ini.Lat, Ini.Lon]),
-      Reta([Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]),
-      Parag(Ini, "#12b55b"),
-      Parag(Fim, "#e5484d")
-    ]
-  })
+  const Cor = X => Linhas[X.Linha] ? Linhas[X.Linha].color : "#444"
+  const Ultima = Pernas[Pernas.length - 1]
+  const Feicoes = Formas.map((F, N) => ({ type: "Feature", geometry: F.geojson.geometry, properties: { t: "l", c: Cor(Pernas[N]) } }))
+  Feicoes.push(Reta(Pos, [Pernas[0].Ini.P.Lat, Pernas[0].Ini.P.Lon]), Reta([Ultima.Fim.P.Lat, Ultima.Fim.P.Lon], [Destino.Lat, Destino.Lon]), Parag(Pernas[0].Ini.P, "#12b55b"), Parag(Ultima.Fim.P, "#e5484d"))
+  if (Pernas.length > 1) {
+    const X = Pernas[0].Fim.P
+    const Y = Pernas[1].Ini.P
+    Feicoes.push(Reta([X.Lat, X.Lon], [Y.Lat, Y.Lon]), Parag(X, "#f5a623"), Parag(Y, "#f5a623"))
+  }
+  Mapa.getSource("linha").setData({ type: "FeatureCollection", features: Feicoes })
   Pinos.push(Pino([Destino.Lat, Destino.Lon], Destino.Nome))
-  Encaixar([Pos, [Ini.Lat, Ini.Lon], [Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]])
-  const Tempos = P.trips[0].schedule
-  const A = Tempos.find(X => X.stop_sequence == O.Seq)
-  const B = Tempos.find(X => X.stop_sequence == O.Desembarque.Seq)
-  const Viagem = A && B ? Math.round((Segundos(B.arrival_time) - Segundos(A.arrival_time)) / 60) : (O.Desembarque.Seq - O.Seq) * 2
-  const Chega = Math.max(O.Unix * 1000, Date.now() + Andar(O.Embarque.D) * 60000) + (Viagem + Andar(O.Desembarque.D)) * 60000
-  const Min = Minutos(O.Unix)
+  Encaixar([Pos, [Destino.Lat, Destino.Lon], ...Pernas.flatMap(X => [[X.Ini.P.Lat, X.Ini.P.Lon], [X.Fim.P.Lat, X.Fim.P.Lon]])])
+  const Viagens = Pernas.map((X, N) => {
+    const Tempos = Pads[N].trips[0].schedule
+    const A = Tempos.find(T => T.stop_sequence == X.Seq)
+    const B = Tempos.find(T => T.stop_sequence == X.Fim.Seq)
+    return A && B ? Math.round((Segundos(B.arrival_time) - Segundos(A.arrival_time)) / 60) : (X.Fim.Seq - X.Seq) * 2
+  })
+  let Chega = Math.max(Pernas[0].Unix * 1000, Date.now() + Andar(Pernas[0].Ini.D) * 60000) + Viagens[0] * 60000
+  if (Pernas[1]) Chega = Math.max(Chega + Andar(Pernas[1].Ini.D) * 60000, Pernas[1].Unix * 1000) + Viagens[1] * 60000
+  Chega += Andar(Ultima.Fim.D) * 60000
+  const Passos = Pernas.map((X, N) => `
+    ${N ? `<div class="Passo"><b>Troca · ${Andar(X.Ini.D)} min a pé</b>Até ${X.Ini.P.Nome}</div>` : `<div class="Passo"><b>A pé · ${Andar(X.Ini.D)} min</b>Até ${X.Ini.P.Nome} (${Distancia(Pos, X.Ini.P)})</div>`}
+    <div class="Passo">${Emb(X.Linha)}<b>${Quando(X.Unix)} · ${X.Vivo ? "tempo real" : "horário previsto"}</b>Autocarro para ${X.Cab}</div>
+    <div class="Passo"><b>Viagem · ${Viagens[N]} min</b>${X.Fim.Seq - X.Seq} paragens, sai em ${X.Fim.P.Nome}</div>
+  `).join("")
   Abrir(`
     <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">Chegas por volta das ${Hora(Chega / 1000)}</div></div><button class="Fechar" data-fechar>×</button></div>
-    <div class="Passo"><b>A pé · ${Andar(O.Embarque.D)} min</b>Até ${Ini.Nome} (${Distancia(Pos, Ini)})</div>
-    <div class="Passo">${Emb(O.Linha)}<b>${Min < 1 ? "Agora" : "Em " + Min + " min"} · ${O.Vivo ? "tempo real" : "horário previsto"}</b>Autocarro para ${O.Cab}</div>
-    <div class="Passo"><b>Viagem · ${Viagem} min</b>${O.Desembarque.Seq - O.Seq} paragens, sai em ${Fim.Nome}</div>
-    <div class="Passo"><b>A pé · ${Andar(O.Desembarque.D)} min</b>Até ${Destino.Nome}</div>
+    ${Passos}
+    <div class="Passo"><b>A pé · ${Andar(Ultima.Fim.D)} min</b>Até ${Destino.Nome}</div>
     <button class="Botao" data-voltar>Outras opções</button>
   `)
 }
@@ -615,6 +673,10 @@ Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15, layo
 const [ListaLinhas, ListaParagens] = await Promise.all([GetLines(), GetStops()])
 Linhas = Object.fromEntries(ListaLinhas.map(X => [X.id, X]))
 Paragens = ListaParagens.map(([Id, Nome, Lat, Lon]) => ({ Id, Nome, Lat, Lon, Norm: Tirar(Nome) }))
+ListaParagens.forEach(([Id, , , , Pids], I) => Pids.forEach(Pid => {
+  if (!PadraoParagens.has(Pid)) PadraoParagens.set(Pid, [])
+  PadraoParagens.get(Pid).push(Paragens[I])
+}))
 ParagemPorId = Object.fromEntries(Paragens.map(P => [P.Id, P]))
 Mapa.getSource("paragens").setData({ type: "FeatureCollection", features: Paragens.map(P => ({ type: "Feature", geometry: { type: "Point", coordinates: [P.Lon, P.Lat] }, properties: { id: P.Id } })) })
 DesenharLocais()

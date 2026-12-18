@@ -18,11 +18,11 @@ export const GetPattern = async Id => {
 }
 
 export const GetStops = async () => {
-  const Saved = JSON.parse(localStorage.getItem("Paragens") || "null")
+  const Saved = JSON.parse(localStorage.getItem("Paragens2") || "null")
   if (Saved && Date.now() - Saved.Data < 7 * 86400000) return Saved.Lista
   const Res = await Get("/stops")
-  const Lista = Res.map(S => [S.id, S.long_name, S.lat, S.lon])
-  localStorage.setItem("Paragens", JSON.stringify({ Data: Date.now(), Lista }))
+  const Lista = Res.map(S => [S.id, S.long_name, S.lat, S.lon, S.pattern_ids])
+  localStorage.setItem("Paragens2", JSON.stringify({ Data: Date.now(), Lista }))
   return Lista
 }
 
