@@ -1,9 +1,9 @@
-import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, Short } from "./Api.js"
+import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, Procurar, Short } from "./Api.js"
 
 // Map
 const Mapa = L.map("Mapa", { zoomControl: false, attributionControl: false }).setView([38.74, -9.15], 12)
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd" }).addTo(Mapa)
-L.control.attribution({ position: "bottomleft", prefix: false }).addAttribution("© OpenStreetMap · © CARTO").addTo(Mapa)
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(Mapa)
+L.control.attribution({ position: "bottomleft", prefix: false }).addAttribution("© OpenStreetMap").addTo(Mapa)
 
 const CamadaLinha = L.layerGroup().addTo(Mapa)
 const CamadaParagens = L.layerGroup().addTo(Mapa)
@@ -23,6 +23,11 @@ let Pos = null
 let Eu = null
 let Refresh = null
 let Pedido = null
+let Destino = null
+let Opcoes = []
+let Lugares = []
+let Espera = null
+let Ultimo = null
 
 const Folha = document.getElementById("Folha")
 const Corpo = document.getElementById("Corpo")
@@ -36,6 +41,7 @@ const Tirar = T => T.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCas
 
 const Emb = Id => {
   const L1 = Linhas[Id]
+  if (!L1) return `<span class="Emb">${Id}</span>`
   return `<span class="Emb" style="background:${L1.color};color:${L1.text_color}">${L1.short_name}</span>`
 }
 
@@ -299,10 +305,11 @@ const VerPerto = (Centro, Titulo) => {
   const Meu = !Centro
   if (Meu && !Pos) return Localizar(VerPerto)
   Centro = Centro || Pos
+  if (Titulo) Ultimo = { Nome: Titulo, Lat: Centro[0], Lon: Centro[1] }
   const Perto = Paragens.map(P => [Mapa.distance(Centro, [P.Lat, P.Lon]), P]).sort((A, B) => A[0] - B[0]).slice(0, 8).map(X => X[1])
   Mapa.flyTo(Centro, 16)
-  const Sitios = Locais().map((X, I) => `<div class="Linha"><button class="Grande" data-local="${I}"><div class="Nome">${X.Nome}</div><div class="Det">${Pos ? Distancia(Pos, { Lat: X.Lat, Lon: X.Lon }) + " de ti" : "Ver paragens"}</div></button><button class="Fechar" data-apagar="${I}">×</button></div>`).join("")
-  Abrir(`<h2>${Titulo || "Paragens perto de ti"}</h2>${Meu ? `<div class="Grupo">Os meus sítios</div>${Sitios}<button class="Botao" data-guardar>+ Guardar sítio</button>` : ""}${VerFavoritas()}<div class="Grupo">Mais próximas</div><div id="Perto">${Perto.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">${Distancia(Centro, P)}</div><div class="Mini" id="P${P.Id}"></div></div></button>`).join("")}</div>`)
+  const Sitios = Locais().map((X, I) => `<div class="Linha"><button class="Grande" data-local="${I}"><div class="Nome">${X.Nome}</div><div class="Det">${Pos ? Distancia(Pos, { Lat: X.Lat, Lon: X.Lon }) + " de ti" : "Ver paragens"}</div></button><button class="Ir" data-ir="${I}">Ir</button><button class="Fechar" data-apagar="${I}">×</button></div>`).join("")
+  Abrir(`<h2>${Titulo || "Paragens perto de ti"}</h2>${Titulo ? `<button class="Botao" data-iralvo>Como chegar aqui</button>` : ""}${Meu ? `<div class="Grupo">Os meus sítios</div>${Sitios}<button class="Botao" data-guardar>+ Guardar sítio</button>` : ""}${VerFavoritas()}<div class="Grupo">Mais próximas</div><div id="Perto">${Perto.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">${Distancia(Centro, P)}</div><div class="Mini" id="P${P.Id}"></div></div></button>`).join("")}</div>`)
   Perto.forEach(async P => {
     const Lista = await GetArrivals(P.Id)
     const Prox = Lista.filter(C => Minutos(C.estimated_arrival_unix || C.scheduled_arrival_unix) >= 0).sort((A, B) => (A.estimated_arrival_unix || A.scheduled_arrival_unix) - (B.estimated_arrival_unix || B.scheduled_arrival_unix)).slice(0, 3)
@@ -327,6 +334,95 @@ const VerAvisos = async () => {
   const Lista = await GetAlerts()
   const Texto = X => X.translation.find(T => T.language == "pt")?.text || X.translation[0].text
   Abrir(`<h2>Avisos de serviço</h2>${Lista.slice(0, 40).map(A => `<div class="Aviso"><b>${A.header_text ? Texto(A.header_text) : ""}</b>${A.description_text ? Texto(A.description_text) : ""}</div>`).join("") || `<p class="Vazio">Sem avisos.</p>`}`)
+}
+
+// Route
+const Andar = M => Math.max(1, Math.round(M * 1.3 / 75))
+
+const Segundos = H => {
+  const [A, B] = H.split(":")
+  return A * 3600 + B * 60
+}
+
+const Ponto = (P, Cor) => L.circleMarker([P.Lat, P.Lon], { renderer: Canvas, radius: 8, weight: 4, color: Cor, fillColor: "#fff", fillOpacity: 1 }).addTo(CamadaLinha)
+
+const MostrarOpcoes = () => {
+  Abrir(`
+    <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">A partir de onde estás agora</div></div><button class="Fechar" data-fechar>×</button></div>
+    ${Opcoes.length ? Opcoes.map((O, I) => {
+      const Min = Minutos(O.Unix)
+      return `<button class="Linha" data-rota="${I}">${Emb(O.Linha)}
+        <div><div class="Nome">Para ${O.Cab}</div><div class="Det">A pé ${Andar(O.Embarque.D)} min até ${O.Embarque.P.Nome}</div><div class="Det">Sai em ${O.Desembarque.P.Nome}</div></div>
+        <div class="Tempo ${O.Vivo ? "Vivo" : ""}">${Min < 1 ? "Agora" : Min < 60 ? Min + " min" : Hora(O.Unix)}<small>${O.Vivo ? "tempo real" : "previsto"}</small></div>
+      </button>`
+    }).join("") : `<p class="Vazio">Não encontrei autocarros diretos entre onde estás e este destino. Ainda não faço transbordos.</p>`}
+  `)
+}
+
+const Planear = async Alvo => {
+  if (!Pos) return Localizar(() => Planear(Alvo))
+  Destino = Alvo
+  Refresh = null
+  Pedido = null
+  if (LinhaAtiva) SairLinha()
+  Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><p class="Vazio">A procurar ligações…</p>`)
+  const Perto = (Ponto, Raio, N) => Paragens.map(P => ({ P, D: Mapa.distance(Ponto, [P.Lat, P.Lon]) })).filter(X => X.D < Raio).sort((A, B) => A.D - B.D).slice(0, N)
+  const Ini = Perto(Pos, 700, 6)
+  const Fim = Perto([Alvo.Lat, Alvo.Lon], 800, 8)
+  const Dados = await Promise.all([...Ini, ...Fim].map(X => GetArrivals(X.P.Id)))
+  const Chegam = new Map()
+  Fim.forEach((X, I) => Dados[Ini.length + I].forEach(C => {
+    const Id = Short(C.pattern_id)
+    const Atual = Chegam.get(Id)
+    if (!Atual || X.D < Atual.D) Chegam.set(Id, { ...X, Seq: C.stop_sequence })
+  }))
+  const Melhor = new Map()
+  Ini.forEach((X, I) => Dados[I].forEach(C => {
+    const Id = Short(C.pattern_id)
+    const F = Chegam.get(Id)
+    const Unix = C.estimated_arrival_unix || C.scheduled_arrival_unix
+    if (!F || F.Seq <= C.stop_sequence || Minutos(Unix) < Andar(X.D) - 1) return
+    const Atual = Melhor.get(Id)
+    if (!Atual || Unix < Atual.Unix) Melhor.set(Id, { Padrao: Id, Linha: Short(C.line_id), Cab: C.headsign, Embarque: X, Seq: C.stop_sequence, Desembarque: F, Unix, Vivo: !!C.estimated_arrival_unix })
+  }))
+  Opcoes = [...Melhor.values()].sort((A, B) => A.Unix - B.Unix).slice(0, 8)
+  if (Destino == Alvo) MostrarOpcoes()
+}
+
+const VerRota = async I => {
+  const O = Opcoes[I]
+  const L1 = Linhas[O.Linha]
+  const Cor = L1 ? L1.color : "#444"
+  LinhaAtiva = O.Linha
+  Desenhar()
+  CamadaLinha.clearLayers()
+  const P = Padroes[O.Padrao] || (Padroes[O.Padrao] = await GetPattern(O.Padrao))
+  const F = await GetShape(P.shape_id)
+  if (LinhaAtiva != O.Linha) return
+  const Ini = O.Embarque.P
+  const Fim = O.Desembarque.P
+  const Passos = { color: "#1a73e8", weight: 4, dashArray: "2 8", lineCap: "round" }
+  L.geoJSON(F.geojson, { style: { color: Cor, weight: 5, opacity: 0.9 } }).addTo(CamadaLinha)
+  L.polyline([Pos, [Ini.Lat, Ini.Lon]], Passos).addTo(CamadaLinha)
+  L.polyline([[Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]], Passos).addTo(CamadaLinha)
+  Ponto(Ini, "#12b55b")
+  Ponto(Fim, "#e5484d")
+  L.marker([Destino.Lat, Destino.Lon], { icon: L.divIcon({ className: "", html: `<div class="Pin">${Destino.Nome}</div>`, iconSize: [0, 0] }) }).addTo(CamadaLinha)
+  Mapa.fitBounds(L.latLngBounds([Pos, [Ini.Lat, Ini.Lon], [Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]]), { paddingTopLeft: [30, 130], paddingBottomRight: [30, innerHeight * 0.46 + 70] })
+  const Tempos = P.trips[0].schedule
+  const A = Tempos.find(X => X.stop_sequence == O.Seq)
+  const B = Tempos.find(X => X.stop_sequence == O.Desembarque.Seq)
+  const Viagem = A && B ? Math.round((Segundos(B.arrival_time) - Segundos(A.arrival_time)) / 60) : (O.Desembarque.Seq - O.Seq) * 2
+  const Chega = Math.max(O.Unix * 1000, Date.now() + Andar(O.Embarque.D) * 60000) + (Viagem + Andar(O.Desembarque.D)) * 60000
+  const Min = Minutos(O.Unix)
+  Abrir(`
+    <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">Chegas por volta das ${Hora(Chega / 1000)}</div></div><button class="Fechar" data-fechar>×</button></div>
+    <div class="Passo"><b>A pé · ${Andar(O.Embarque.D)} min</b>Até ${Ini.Nome} (${Distancia(Pos, Ini)})</div>
+    <div class="Passo">${Emb(O.Linha)}<b>${Min < 1 ? "Agora" : "Em " + Min + " min"} · ${O.Vivo ? "tempo real" : "horário previsto"}</b>Autocarro para ${O.Cab}</div>
+    <div class="Passo"><b>Viagem · ${Viagem} min</b>${O.Desembarque.Seq - O.Seq} paragens, sai em ${Fim.Nome}</div>
+    <div class="Passo"><b>A pé · ${Andar(O.Desembarque.D)} min</b>Até ${Destino.Nome}</div>
+    <button class="Botao" data-voltar>Outras opções</button>
+  `)
 }
 
 // Events
@@ -356,7 +452,13 @@ Corpo.addEventListener("click", E => {
     document.body.classList.remove("Aberta")
     Dica.textContent = `Toca no mapa para marcar «${Nome}»`
     Mapa.once("click", E => Guardar(Nome, [E.latlng.lat, E.latlng.lng]))
-  } else if (D.fav) {
+  } else if (D.rota) VerRota(+D.rota)
+  else if ("voltar" in D) {
+    SairLinha()
+    MostrarOpcoes()
+  } else if (D.ir) Planear(Locais()[+D.ir])
+  else if ("iralvo" in D) Planear(Ultimo)
+  else if (D.fav) {
     const Lista = Favoritas()
     const Nova = Lista.includes(D.fav) ? Lista.filter(X => X != D.fav) : [...Lista, D.fav]
     localStorage.setItem("Favoritas", JSON.stringify(Nova))
@@ -383,12 +485,24 @@ document.getElementById("Localizar").onclick = () => {
 }
 
 Busca.addEventListener("input", () => {
-  const T = Tirar(Busca.value.trim())
+  const Texto = Busca.value.trim()
+  const T = Tirar(Texto)
+  clearTimeout(Espera)
   if (!T) return Resultados.innerHTML = ""
-  const Ls = Object.values(Linhas).filter(X => X.short_name.startsWith(T) || Tirar(X.long_name).includes(T)).slice(0, 5)
-  const Ps = Paragens.filter(P => P.Id.startsWith(T) || P.Norm.includes(T)).slice(0, 8)
-  Resultados.innerHTML = Ls.map(X => `<button class="Linha" data-linha="${X.id}">${Emb(X.id)}<div><div class="Nome">${X.long_name}</div></div></button>`).join("")
+  const Ss = Locais().map((X, I) => [X, I]).filter(([X]) => Tirar(X.Nome).includes(T))
+  const Ls = Object.values(Linhas).filter(X => X.short_name.startsWith(T) || Tirar(X.long_name).includes(T)).slice(0, 4)
+  const Ps = Paragens.filter(P => P.Id.startsWith(T) || P.Norm.includes(T)).slice(0, 5)
+  Resultados.innerHTML = Ss.map(([X, I]) => `<button class="Linha" data-ir="${I}"><div><div class="Nome">Ir para ${X.Nome}</div><div class="Det">Sítio guardado</div></div></button>`).join("")
+    + Ls.map(X => `<button class="Linha" data-linha="${X.id}">${Emb(X.id)}<div><div class="Nome">${X.long_name}</div></div></button>`).join("")
     + Ps.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">Paragem ${P.Id}</div></div></button>`).join("")
+    + `<div id="Lugares"></div>`
+  if (T.length < 3) return
+  Espera = setTimeout(async () => {
+    const Lista = await Procurar(Texto)
+    if (Busca.value.trim() != Texto) return
+    Lugares = Lista.map(X => ({ Nome: X.name || X.display_name.split(",")[0], Det: X.display_name, Lat: +X.lat, Lon: +X.lon }))
+    document.getElementById("Lugares").innerHTML = Lugares.map((X, I) => `<button class="Linha" data-lugar="${I}"><div><div class="Nome">Ir para ${X.Nome}</div><div class="Det">${X.Det}</div></div></button>`).join("")
+  }, 600)
 })
 
 Resultados.addEventListener("click", E => {
@@ -398,6 +512,8 @@ Resultados.addEventListener("click", E => {
   Busca.blur()
   Resultados.innerHTML = ""
   if (B.dataset.linha) VerLinha(B.dataset.linha)
+  else if (B.dataset.lugar) Planear(Lugares[+B.dataset.lugar])
+  else if (B.dataset.ir) Planear(Locais()[+B.dataset.ir])
   else VerParagem(ParagemPorId[B.dataset.stop])
 })
 

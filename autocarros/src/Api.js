@@ -26,4 +26,9 @@ export const GetStops = async () => {
   return Lista
 }
 
+export const Procurar = async Texto => {
+  const Res = await fetch("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ q: Texto, format: "json", limit: 5, countrycodes: "pt", viewbox: "-9.6,39.1,-8.2,38.3", "accept-language": "pt" }))
+  return Res.json()
+}
+
 export const Short = Id => Id.replace(/\[.*?\]/g, "")
