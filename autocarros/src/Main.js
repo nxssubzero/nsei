@@ -1,4 +1,4 @@
-import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, Procurar, Short } from "./Api.js"
+import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, GetViagens, Procurar, Short } from "./Api.js"
 
 // Map
 const Cores = {
@@ -62,6 +62,7 @@ let Refresh = null
 let Pedido = null
 let Destino = null
 let Opcoes = []
+let Viagens = []
 let Lugares = []
 let Espera = null
 let Ultimo = null
@@ -450,10 +451,43 @@ const Quando = Unix => {
   return Min < 1 ? "Agora" : Min < 60 ? Min + " min" : Hora(Unix)
 }
 
+const Modos = { BUS: "Autocarro", SUBWAY: "Metro", SUBURBAN: "Comboio", RAIL: "Comboio", REGIONAL_RAIL: "Comboio", HIGHSPEED_RAIL: "Comboio", TRAM: "Elétrico", FERRY: "Barco" }
+
+const Etiqueta = X => `<span class="Emb" style="background:#${X.routeColor || "5d6975"};color:#${X.routeTextColor || "ffffff"}">${X.mode == "SUBWAY" ? "Metro " : Modos[X.mode] == "Comboio" ? "CP " : ""}${X.routeShortName || X.displayName}</span>`
+
+const Tempo = Texto => Date.parse(Texto) / 1000
+
+const Descodificar = (Texto, Precisao) => {
+  const F = 10 ** Precisao
+  const Pontos = []
+  let I = 0
+  let Lat = 0
+  let Lon = 0
+  while (I < Texto.length) {
+    for (const Eixo of [0, 1]) {
+      let B
+      let Desl = 0
+      let Res = 0
+      do {
+        B = Texto.charCodeAt(I++) - 63
+        Res |= (B & 31) << Desl
+        Desl += 5
+      } while (B >= 32)
+      const D = Res & 1 ? ~(Res >> 1) : Res >> 1
+      if (Eixo) Lon += D
+      else Lat += D
+    }
+    Pontos.push([Lon / F, Lat / F])
+  }
+  return Pontos
+}
+
 const MostrarOpcoes = () => {
+  const Vazio2 = !Opcoes.length && !Viagens.length
   Abrir(`
     <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">A partir de onde estás agora</div></div><button class="Fechar" data-fechar>×</button></div>
-    ${Opcoes.length ? Opcoes.map((O, I) => {
+    ${Opcoes.length && Viagens.length ? `<div class="Grupo">Carris Metropolitana ao vivo</div>` : ""}
+    ${Opcoes.map((O, I) => {
       const A = O.Pernas[0]
       const B = O.Pernas[O.Pernas.length - 1]
       return `<button class="Linha" data-rota="${I}">
@@ -464,7 +498,50 @@ const MostrarOpcoes = () => {
         </div>
         <div class="Tempo ${A.Vivo ? "Vivo" : ""}">${Quando(A.Unix)}<small>chegas ${Hora(O.Chegada / 1000)}</small></div>
       </button>`
-    }).join("") : `<p class="Vazio">Não encontrei ligações da Carris Metropolitana, diretas ou com uma troca, para este destino. Pode ser preciso usar Metro ou Carris Lisboa, que a app ainda não cobre.</p>`}
+    }).join("")}
+    ${Viagens.length ? `<div class="Grupo">Metro, comboio e outros · Transitous</div>` : ""}
+    ${Viagens.map((V, I) => `<button class="Linha" data-viagem="${I}">
+      <div>
+        <div class="Nome">${V.legs.filter(X => X.mode != "WALK").map(Etiqueta).join(`<span class="Seta">›</span>`)}</div>
+        <div class="Det">${Hora(Tempo(V.startTime))} → ${Hora(Tempo(V.endTime))} · ${V.transfers} troca${V.transfers == 1 ? "" : "s"}</div>
+      </div>
+      <div class="Tempo">${Math.round(V.duration / 60)} min</div>
+    </button>`).join("")}
+    ${Vazio2 ? `<p class="Vazio">Não encontrei ligações para este destino.</p>` : ""}
+    ${Opcoes.length && !Viagens.length ? `<button class="Botao" data-mais>Ver também Metro e comboio</button>` : ""}
+  `)
+}
+
+const Mais = async Alvo => {
+  Viagens = await GetViagens(Pos, [Alvo.Lat, Alvo.Lon]).catch(() => [])
+  if (Destino == Alvo) MostrarOpcoes()
+}
+
+const VerViagem = I => {
+  const V = Viagens[I]
+  LimparLinha()
+  const Linhas2 = V.legs.filter(X => X.mode == "BUS" && Linhas[X.routeShortName]).map(X => X.routeShortName)
+  LinhaAtiva = Linhas2.length ? Linhas2 : ["-"]
+  Filtrar()
+  const Todos = []
+  const Feicoes = []
+  V.legs.forEach(X => {
+    const G = Descodificar(X.legGeometry.points, X.legGeometry.precision)
+    const Cor = "#" + (X.routeColor || "5d6975")
+    Todos.push(...G.map(C => [C[1], C[0]]))
+    Feicoes.push({ type: "Feature", geometry: { type: "LineString", coordinates: G }, properties: { t: X.mode == "WALK" ? "p" : "l", c: Cor } })
+    if (X.mode != "WALK") Feicoes.push({ type: "Feature", geometry: { type: "Point", coordinates: [X.from.lon, X.from.lat] }, properties: { t: "s", c: Cor } }, { type: "Feature", geometry: { type: "Point", coordinates: [X.to.lon, X.to.lat] }, properties: { t: "s", c: Cor } })
+  })
+  Revelar(Feicoes)
+  Pinos.push(Pino([Destino.Lat, Destino.Lon], Destino.Nome))
+  Encaixar(Todos)
+  const Passos = V.legs.map((X, N) => X.mode == "WALK"
+    ? `<div class="Passo"><b>A pé · ${Math.max(1, Math.round(X.duration / 60))} min</b>${Math.round(X.distance / 10) * 10} m até ${N == V.legs.length - 1 ? Destino.Nome : X.to.name}</div>`
+    : `<div class="Passo">${Etiqueta(X)}<b>${Hora(Tempo(X.startTime))}${X.realTime ? " · tempo real" : ""} · ${Modos[X.mode] || "Transporte"} para ${X.headsign || X.routeLongName}</b>${X.from.name} → ${X.to.name}<br>${(X.intermediateStops || []).length + 1} paragens · ${Math.round(X.duration / 60)} min</div>`).join("")
+  Abrir(`
+    <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">Chegas às ${Hora(Tempo(V.endTime))} · ${Math.round(V.duration / 60)} min no total</div></div><button class="Fechar" data-fechar>×</button></div>
+    ${Passos}
+    <button class="Botao" data-voltar>Outras opções</button>
   `)
 }
 
@@ -508,6 +585,7 @@ const Trocas = async (Saidas, Chegam, Fim) => {
 const Planear = async Alvo => {
   if (!Pos) return Localizar(() => Planear(Alvo))
   Destino = Alvo
+  Viagens = []
   Refresh = null
   Pedido = null
   if (LinhaAtiva) SairLinha()
@@ -539,6 +617,7 @@ const Planear = async Alvo => {
   }
   if (Lista.length < 4) Lista.push(...await Trocas(Saidas, Chegam, Fim))
   Opcoes = Lista.sort((A, B) => A.Chegada - B.Chegada).slice(0, 8)
+  if (!Opcoes.length) return Mais(Alvo)
   if (Destino == Alvo) MostrarOpcoes()
 }
 
@@ -615,6 +694,11 @@ Corpo.addEventListener("click", E => {
     Dica.textContent = `Toca no mapa para marcar «${Nome}»`
     Marcar = Ponto => Guardar(Nome, Ponto)
   } else if (D.rota) VerRota(+D.rota)
+  else if (D.viagem) VerViagem(+D.viagem)
+  else if ("mais" in D) {
+    B.textContent = "A procurar…"
+    Mais(Destino)
+  }
   else if ("voltar" in D) {
     SairLinha()
     MostrarOpcoes()

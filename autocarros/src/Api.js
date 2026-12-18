@@ -31,4 +31,10 @@ export const Procurar = async Texto => {
   return Res.json()
 }
 
+export const GetViagens = async (A, B) => {
+  const Res = await fetch("https://api.transitous.org/api/v5/plan?" + new URLSearchParams({ fromPlace: A.join(","), toPlace: B.join(","), numItineraries: 5, maxTransfers: 3, language: "pt" }))
+  const Dados = await Res.json()
+  return Dados.itineraries
+}
+
 export const Short = Id => Id.replace(/\[.*?\]/g, "")
