@@ -1,17 +1,25 @@
 import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, Procurar, Short } from "./Api.js"
 
 // Map
-const Mapa = L.map("Mapa", { zoomControl: false, attributionControl: false }).setView([38.74, -9.15], 12)
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(Mapa)
-L.control.attribution({ position: "bottomleft", prefix: false }).addAttribution("© OpenStreetMap").addTo(Mapa)
+const Escuro = matchMedia("(prefers-color-scheme: dark)").matches
+const Mapa = new maplibregl.Map({
+  container: "Mapa",
+  style: "https://tiles.openfreemap.org/styles/" + (Escuro ? "dark" : "positron"),
+  center: [-9.15, 38.74],
+  zoom: 11.5,
+  minZoom: 8,
+  maxPitch: 0,
+  dragRotate: false,
+  attributionControl: false,
+  fadeDuration: 0
+})
+Mapa.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left")
+Mapa.touchZoomRotate.disableRotation()
 
-const CamadaLinha = L.layerGroup().addTo(Mapa)
-const CamadaParagens = L.layerGroup().addTo(Mapa)
-const CamadaBus = L.layerGroup().addTo(Mapa)
-const CamadaLocais = L.layerGroup().addTo(Mapa)
-const Canvas = L.canvas({ padding: 0.3 })
-const Marcadores = new Map()
 const Padroes = {}
+const Pinos = []
+const Marcas = []
+const Vazio = { type: "FeatureCollection", features: [] }
 
 let Linhas = {}
 let Paragens = []
@@ -28,6 +36,9 @@ let Opcoes = []
 let Lugares = []
 let Espera = null
 let Ultimo = null
+let Marcar = null
+let Inicio = 0
+let Feito = true
 
 const Folha = document.getElementById("Folha")
 const Corpo = document.getElementById("Corpo")
@@ -53,8 +64,30 @@ const Favoritas = () => JSON.parse(localStorage.getItem("Favoritas") || "[]")
 
 const Locais = () => JSON.parse(localStorage.getItem("Locais") || "[]")
 
+const Metros = (A, B) => {
+  const R = Math.PI / 180
+  const H = Math.sin((B[0] - A[0]) * R / 2) ** 2 + Math.cos(A[0] * R) * Math.cos(B[0] * R) * Math.sin((B[1] - A[1]) * R / 2) ** 2
+  return 12742000 * Math.asin(Math.sqrt(H))
+}
+
+const Voar = (Ponto, Zoom) => Mapa.flyTo({ center: [Ponto[1], Ponto[0]], zoom: Zoom, offset: [0, document.body.classList.contains("Aberta") ? -Folha.offsetHeight / 2 : 0], essential: true })
+
+const Encaixar = Pontos => {
+  const Caixa = Pontos.reduce((C, P) => C.extend([P[1], P[0]]), new maplibregl.LngLatBounds())
+  Mapa.fitBounds(Caixa, { padding: { top: 130, left: 40, right: 40, bottom: Folha.offsetHeight + 100 }, maxZoom: 17 })
+}
+
+const Pino = (Ponto, Texto, Clique) => {
+  const E = document.createElement("div")
+  E.className = "Pin"
+  E.textContent = Texto
+  if (Clique) E.onclick = Clique
+  const M = new maplibregl.Marker({ element: E, anchor: "bottom" }).setLngLat([Ponto[1], Ponto[0]]).addTo(Mapa)
+  return M
+}
+
 const Distancia = (Centro, P) => {
-  const D = Mapa.distance(Centro, [P.Lat, P.Lon])
+  const D = Metros(Centro, [P.Lat, P.Lon])
   return D < 1000 ? Math.round(D / 10) * 10 + " m" : (D / 1000).toFixed(1) + " km"
 }
 
@@ -77,39 +110,22 @@ const Aba = Nome => {
 }
 
 // Vehicles
-const Icone = V => {
-  const L1 = Linhas[V.line_id]
-  const Cor = L1 ? L1.color : "#444"
-  const Txt = L1 ? L1.text_color : "#fff"
-  return L.divIcon({
-    className: "",
-    iconSize: [36, 22],
-    iconAnchor: [18, 11],
-    html: `<div class="Bus" style="background:${Cor};color:${Txt}"><i style="color:${Cor};transform:rotate(${V.bearing}deg)"></i>${L1 ? L1.short_name : V.line_id}</div>`
-  })
+const Filtrar = () => {
+  const F = LinhaAtiva ? ["==", ["get", "l"], LinhaAtiva] : null
+  ;["bus", "bus-nome", "bus-seta"].forEach(I => Mapa.setFilter(I, F))
 }
 
-const Desenhar = () => {
-  const Lim = Mapa.getBounds().pad(0.3)
-  const Vistos = new Set()
-  for (const V of Veiculos) {
-    if (LinhaAtiva && V.line_id != LinhaAtiva) continue
-    if (!Lim.contains([V.lat, V.lon])) continue
-    Vistos.add(V.id)
-    let M = Marcadores.get(V.id)
-    if (!M) {
-      M = L.marker([V.lat, V.lon], { icon: Icone(V) }).on("click", () => VerBus(V.id)).addTo(CamadaBus)
-      Marcadores.set(V.id, M)
-    } else {
-      M.setLatLng([V.lat, V.lon])
-      M.getElement().querySelector("i").style.transform = `rotate(${V.bearing}deg)`
-    }
-  }
-  for (const [Id, M] of Marcadores) {
-    if (Vistos.has(Id)) continue
-    M.remove()
-    Marcadores.delete(Id)
-  }
+const Quadro = () => {
+  if (Feito) return
+  const T = Math.min(1, (Date.now() - Inicio) / 6000)
+  Feito = T == 1
+  Mapa.getSource("bus").setData({
+    type: "FeatureCollection",
+    features: Veiculos.map(V => {
+      V.Atual = [V.Ant[0] + (V.lon - V.Ant[0]) * T, V.Ant[1] + (V.lat - V.Ant[1]) * T]
+      return { type: "Feature", geometry: { type: "Point", coordinates: V.Atual }, properties: { id: V.id, n: V.Nome, c: V.Cor, t: V.Txt, r: V.bearing, l: V.line_id } }
+    })
+  })
 }
 
 const Carregar = async () => {
@@ -120,24 +136,23 @@ const Carregar = async () => {
     return
   }
   const Limite = Date.now() - 600000
+  const Velhos = VeiculoPorId
   Veiculos = Dados.filter(V => V.timestamp > Limite)
+  Veiculos.forEach(V => {
+    const L1 = Linhas[V.line_id]
+    V.Nome = L1 ? L1.short_name : V.line_id
+    V.Cor = L1 ? L1.color : "#444"
+    V.Txt = L1 ? L1.text_color : "#fff"
+    V.Ant = Velhos[V.id] ? Velhos[V.id].Atual : [V.lon, V.lat]
+    V.Atual = V.Ant
+  })
   VeiculoPorId = Object.fromEntries(Veiculos.map(V => [V.id, V]))
   Estado.className = ""
   Estado.textContent = `Ao vivo · ${Veiculos.length} autocarros`
-  Desenhar()
+  Inicio = Date.now()
+  Feito = false
+  Quadro()
   if (Pedido) Pedido()
-}
-
-const DesenharParagens = () => {
-  CamadaParagens.clearLayers()
-  if (Mapa.getZoom() < 15) return
-  const Lim = Mapa.getBounds()
-  let N = 0
-  for (const P of Paragens) {
-    if (!Lim.contains([P.Lat, P.Lon])) continue
-    L.circleMarker([P.Lat, P.Lon], { renderer: Canvas, radius: 6, weight: 2.5, color: "#46515c", fillColor: "#fff", fillOpacity: 1 }).on("click", () => VerParagem(P)).addTo(CamadaParagens)
-    if (++N > 600) break
-  }
 }
 
 const VerBus = async Id => {
@@ -147,7 +162,7 @@ const VerBus = async Id => {
   const Estados = { STOPPED_AT: "Parado em", IN_TRANSIT_TO: "A caminho de", INCOMING_AT: "A chegar a" }
   const Seg = Math.max(0, Math.round((Date.now() - V.timestamp) / 1000))
   Pedido = () => {
-    if (VeiculoPorId[Id]) Mapa.panTo([VeiculoPorId[Id].lat, VeiculoPorId[Id].lon])
+    if (VeiculoPorId[Id]) Mapa.easeTo({ center: [VeiculoPorId[Id].lon, VeiculoPorId[Id].lat], offset: [0, -Folha.offsetHeight / 2] })
   }
   Abrir(`
     <div class="Cab">
@@ -158,7 +173,7 @@ const VerBus = async Id => {
     <p class="Sub">${Estados[V.current_status]} ${Lugar ? Lugar.Nome : V.stop_id}<br>${V.speed} km/h · atualizado há ${Seg}s</p>
     <button class="Botao" data-linha="${V.line_id}">Ver percurso da linha</button>
   `)
-  Mapa.flyTo([V.lat, V.lon], Math.max(Mapa.getZoom(), 15))
+  Voar([V.lat, V.lon], Math.max(Mapa.getZoom(), 15))
   const P = Padroes[Short(V.pattern_id)] || (Padroes[Short(V.pattern_id)] = await GetPattern(Short(V.pattern_id)))
   const Dest = document.getElementById("Destino")
   if (Dest) Dest.textContent = "Para " + P.headsign
@@ -166,7 +181,6 @@ const VerBus = async Id => {
 
 // Stops
 const VerParagem = async P => {
-  Mapa.flyTo([P.Lat, P.Lon], Math.max(Mapa.getZoom(), 16))
   const Fav = Favoritas().includes(P.Id)
   Abrir(`
     <div class="Cab">
@@ -176,6 +190,7 @@ const VerParagem = async P => {
     </div>
     <div id="Chegadas"><p class="Vazio">A carregar…</p></div>
   `)
+  Voar([P.Lat, P.Lon], Math.max(Mapa.getZoom(), 16))
   Refresh = async () => {
     const Lista = await GetArrivals(P.Id)
     const Agora = Lista.map(C => ({ ...C, Unix: C.estimated_arrival_unix || C.scheduled_arrival_unix, Vivo: !!C.estimated_arrival_unix }))
@@ -199,10 +214,15 @@ const VerParagem = async P => {
 }
 
 // Lines
+const LimparLinha = () => {
+  Mapa.getSource("linha").setData(Vazio)
+  Pinos.splice(0).forEach(M => M.remove())
+}
+
 const SairLinha = () => {
   LinhaAtiva = null
-  CamadaLinha.clearLayers()
-  Desenhar()
+  LimparLinha()
+  Filtrar()
 }
 
 const VerLinha = async Id => {
@@ -223,20 +243,20 @@ const VerLinha = async Id => {
     <div id="Paragens"></div>
   `)
   Pedido()
-  Desenhar()
+  Filtrar()
   const Todos = await Promise.all(L1.pattern_ids.map(async P => Padroes[P] || (Padroes[P] = await GetPattern(P))))
   const Formas = await Promise.all(Todos.map(P => GetShape(P.shape_id)))
   if (LinhaAtiva != Id) return
-  CamadaLinha.clearLayers()
-  const Rotas = Formas.map(F => L.geoJSON(F.geojson, { style: { color: L1.color, weight: 5, opacity: 0.85 } }).addTo(CamadaLinha))
-  Mapa.fitBounds(L.featureGroup(Rotas).getBounds(), { paddingTopLeft: [20, 130], paddingBottomRight: [20, innerHeight * 0.46 + 70] })
+  const Feicoes = Formas.map(F => ({ type: "Feature", geometry: F.geojson.geometry, properties: { t: "l", c: L1.color } }))
   const Vistos = new Set()
   for (const P of Todos) for (const S of P.path) {
     const Ps = ParagemPorId[S.stop_id]
     if (!Ps || Vistos.has(S.stop_id)) continue
     Vistos.add(S.stop_id)
-    L.circleMarker([Ps.Lat, Ps.Lon], { renderer: Canvas, radius: 5, weight: 3, color: L1.color, fillColor: "#fff", fillOpacity: 1 }).on("click", () => VerParagem(Ps)).addTo(CamadaLinha)
+    Feicoes.push({ type: "Feature", geometry: { type: "Point", coordinates: [Ps.Lon, Ps.Lat] }, properties: { t: "s", c: L1.color, i: Ps.Id } })
   }
+  Mapa.getSource("linha").setData({ type: "FeatureCollection", features: Feicoes })
+  Encaixar(Formas.flatMap(F => F.geojson.geometry.coordinates.map(C => [C[1], C[0]])))
   const Lista = (I) => Todos[I].path.map(S => ParagemPorId[S.stop_id]).filter(Boolean).map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">Paragem ${P.Id}</div></div></button>`).join("")
   const Sentidos = document.getElementById("Sentidos")
   const Alvo = document.getElementById("Paragens")
@@ -266,22 +286,21 @@ const VerLinhas = () => {
 const Localizar = Depois => {
   navigator.geolocation.getCurrentPosition(R => {
     Pos = [R.coords.latitude, R.coords.longitude]
-    Eu = L.marker(Pos, { icon: L.divIcon({ className: "", html: `<div class="Eu"></div>`, iconSize: [16, 16] }), interactive: false, zIndexOffset: -500 }).addTo(Mapa)
+    const Ponto = document.createElement("div")
+    Ponto.className = "Eu"
+    Eu = new maplibregl.Marker({ element: Ponto }).setLngLat([Pos[1], Pos[0]]).addTo(Mapa)
     navigator.geolocation.watchPosition(X => {
       Pos = [X.coords.latitude, X.coords.longitude]
-      Eu.setLatLng(Pos)
+      Eu.setLngLat([Pos[1], Pos[0]])
     })
-    Mapa.flyTo(Pos, 16)
+    Voar(Pos, 16)
     if (Depois) Depois()
   }, () => Abrir(`<p class="Vazio">Não consegui obter a tua localização. Ativa a localização para este site.</p>`))
 }
 
 const DesenharLocais = () => {
-  CamadaLocais.clearLayers()
-  Locais().forEach(X => {
-    L.marker([X.Lat, X.Lon], { icon: L.divIcon({ className: "", html: `<div class="Pin">${X.Nome}</div>`, iconSize: [0, 0] }) })
-      .on("click", () => VerPerto([X.Lat, X.Lon], X.Nome)).addTo(CamadaLocais)
-  })
+  Marcas.splice(0).forEach(M => M.remove())
+  Locais().forEach(X => Marcas.push(Pino([X.Lat, X.Lon], X.Nome, () => VerPerto([X.Lat, X.Lon], X.Nome))))
 }
 
 const Guardar = (Nome, Ponto) => {
@@ -306,10 +325,10 @@ const VerPerto = (Centro, Titulo) => {
   if (Meu && !Pos) return Localizar(VerPerto)
   Centro = Centro || Pos
   if (Titulo) Ultimo = { Nome: Titulo, Lat: Centro[0], Lon: Centro[1] }
-  const Perto = Paragens.map(P => [Mapa.distance(Centro, [P.Lat, P.Lon]), P]).sort((A, B) => A[0] - B[0]).slice(0, 8).map(X => X[1])
-  Mapa.flyTo(Centro, 16)
+  const Perto = Paragens.map(P => [Metros(Centro, [P.Lat, P.Lon]), P]).sort((A, B) => A[0] - B[0]).slice(0, 8).map(X => X[1])
   const Sitios = Locais().map((X, I) => `<div class="Linha"><button class="Grande" data-local="${I}"><div class="Nome">${X.Nome}</div><div class="Det">${Pos ? Distancia(Pos, { Lat: X.Lat, Lon: X.Lon }) + " de ti" : "Ver paragens"}</div></button><button class="Ir" data-ir="${I}">Ir</button><button class="Fechar" data-apagar="${I}">×</button></div>`).join("")
   Abrir(`<h2>${Titulo || "Paragens perto de ti"}</h2>${Titulo ? `<button class="Botao" data-iralvo>Como chegar aqui</button>` : ""}${Meu ? `<div class="Grupo">Os meus sítios</div>${Sitios}<button class="Botao" data-guardar>+ Guardar sítio</button>` : ""}${VerFavoritas()}<div class="Grupo">Mais próximas</div><div id="Perto">${Perto.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">${Distancia(Centro, P)}</div><div class="Mini" id="P${P.Id}"></div></div></button>`).join("")}</div>`)
+  Voar(Centro, 16)
   Perto.forEach(async P => {
     const Lista = await GetArrivals(P.Id)
     const Prox = Lista.filter(C => Minutos(C.estimated_arrival_unix || C.scheduled_arrival_unix) >= 0).sort((A, B) => (A.estimated_arrival_unix || A.scheduled_arrival_unix) - (B.estimated_arrival_unix || B.scheduled_arrival_unix)).slice(0, 3)
@@ -344,8 +363,6 @@ const Segundos = H => {
   return A * 3600 + B * 60
 }
 
-const Ponto = (P, Cor) => L.circleMarker([P.Lat, P.Lon], { renderer: Canvas, radius: 8, weight: 4, color: Cor, fillColor: "#fff", fillOpacity: 1 }).addTo(CamadaLinha)
-
 const MostrarOpcoes = () => {
   Abrir(`
     <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">A partir de onde estás agora</div></div><button class="Fechar" data-fechar>×</button></div>
@@ -366,7 +383,7 @@ const Planear = async Alvo => {
   Pedido = null
   if (LinhaAtiva) SairLinha()
   Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><p class="Vazio">A procurar ligações…</p>`)
-  const Perto = (Ponto, Raio, N) => Paragens.map(P => ({ P, D: Mapa.distance(Ponto, [P.Lat, P.Lon]) })).filter(X => X.D < Raio).sort((A, B) => A.D - B.D).slice(0, N)
+  const Perto = (Ponto, Raio, N) => Paragens.map(P => ({ P, D: Metros(Ponto, [P.Lat, P.Lon]) })).filter(X => X.D < Raio).sort((A, B) => A.D - B.D).slice(0, N)
   const Ini = Perto(Pos, 700, 6)
   const Fim = Perto([Alvo.Lat, Alvo.Lon], 800, 8)
   const Dados = await Promise.all([...Ini, ...Fim].map(X => GetArrivals(X.P.Id)))
@@ -394,21 +411,27 @@ const VerRota = async I => {
   const L1 = Linhas[O.Linha]
   const Cor = L1 ? L1.color : "#444"
   LinhaAtiva = O.Linha
-  Desenhar()
-  CamadaLinha.clearLayers()
+  Filtrar()
+  LimparLinha()
   const P = Padroes[O.Padrao] || (Padroes[O.Padrao] = await GetPattern(O.Padrao))
   const F = await GetShape(P.shape_id)
   if (LinhaAtiva != O.Linha) return
   const Ini = O.Embarque.P
   const Fim = O.Desembarque.P
-  const Passos = { color: "#1a73e8", weight: 4, dashArray: "2 8", lineCap: "round" }
-  L.geoJSON(F.geojson, { style: { color: Cor, weight: 5, opacity: 0.9 } }).addTo(CamadaLinha)
-  L.polyline([Pos, [Ini.Lat, Ini.Lon]], Passos).addTo(CamadaLinha)
-  L.polyline([[Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]], Passos).addTo(CamadaLinha)
-  Ponto(Ini, "#12b55b")
-  Ponto(Fim, "#e5484d")
-  L.marker([Destino.Lat, Destino.Lon], { icon: L.divIcon({ className: "", html: `<div class="Pin">${Destino.Nome}</div>`, iconSize: [0, 0] }) }).addTo(CamadaLinha)
-  Mapa.fitBounds(L.latLngBounds([Pos, [Ini.Lat, Ini.Lon], [Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]]), { paddingTopLeft: [30, 130], paddingBottomRight: [30, innerHeight * 0.46 + 70] })
+  const Reta = (A, B) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[A[1], A[0]], [B[1], B[0]]] }, properties: { t: "p" } })
+  const Parag = (P, C) => ({ type: "Feature", geometry: { type: "Point", coordinates: [P.Lon, P.Lat] }, properties: { t: "s", c: C, i: P.Id } })
+  Mapa.getSource("linha").setData({
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", geometry: F.geojson.geometry, properties: { t: "l", c: Cor } },
+      Reta(Pos, [Ini.Lat, Ini.Lon]),
+      Reta([Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]),
+      Parag(Ini, "#12b55b"),
+      Parag(Fim, "#e5484d")
+    ]
+  })
+  Pinos.push(Pino([Destino.Lat, Destino.Lon], Destino.Nome))
+  Encaixar([Pos, [Ini.Lat, Ini.Lon], [Fim.Lat, Fim.Lon], [Destino.Lat, Destino.Lon]])
   const Tempos = P.trips[0].schedule
   const A = Tempos.find(X => X.stop_sequence == O.Seq)
   const B = Tempos.find(X => X.stop_sequence == O.Desembarque.Seq)
@@ -451,7 +474,7 @@ Corpo.addEventListener("click", E => {
     const Nome = document.getElementById("NomeLocal").value.trim() || "Sítio"
     document.body.classList.remove("Aberta")
     Dica.textContent = `Toca no mapa para marcar «${Nome}»`
-    Mapa.once("click", E => Guardar(Nome, [E.latlng.lat, E.latlng.lng]))
+    Marcar = Ponto => Guardar(Nome, Ponto)
   } else if (D.rota) VerRota(+D.rota)
   else if ("voltar" in D) {
     SairLinha()
@@ -480,7 +503,7 @@ document.getElementById("Menu").addEventListener("click", E => {
 })
 
 document.getElementById("Localizar").onclick = () => {
-  if (Pos) Mapa.flyTo(Pos, 16)
+  if (Pos) Voar(Pos, 16)
   else Localizar()
 }
 
@@ -517,19 +540,86 @@ Resultados.addEventListener("click", E => {
   else VerParagem(ParagemPorId[B.dataset.stop])
 })
 
-Mapa.on("moveend", () => {
-  document.getElementById("Mapa").classList.toggle("Longe", Mapa.getZoom() < 14)
-  Desenhar()
-  DesenharParagens()
+Mapa.on("click", E => {
+  if (Marcar) {
+    const Cb = Marcar
+    Marcar = null
+    return Cb([E.lngLat.lat, E.lngLat.lng])
+  }
+  const Caixa = [[E.point.x - 14, E.point.y - 14], [E.point.x + 14, E.point.y + 14]]
+  const Achou = Mapa.queryRenderedFeatures(Caixa, { layers: ["bus", "paragens", "rota-pontos"] })[0]
+  if (!Achou) return
+  if (Achou.layer.id == "bus") VerBus(Achou.properties.id)
+  else VerParagem(ParagemPorId[Achou.properties.i || Achou.properties.id])
+})
+
+const Pega = Folha.querySelector(".Pega")
+const Cortes = [0.32, 0.5, 0.86]
+let Arrasto = null
+
+Pega.addEventListener("pointerdown", E => {
+  Arrasto = { Y: E.clientY, H: Folha.offsetHeight }
+  Pega.setPointerCapture(E.pointerId)
+  Folha.classList.add("Arrasta")
+})
+
+Pega.addEventListener("pointermove", E => {
+  if (!Arrasto) return
+  const H = Math.min(innerHeight * 0.88, Math.max(80, Arrasto.H + Arrasto.Y - E.clientY))
+  document.documentElement.style.setProperty("--Alt", H + "px")
+})
+
+Pega.addEventListener("pointerup", () => {
+  const H = Folha.offsetHeight / innerHeight
+  const Corte = Cortes.reduce((A, B) => Math.abs(B - H) < Math.abs(A - H) ? B : A)
+  Folha.classList.remove("Arrasta")
+  Arrasto = null
+  if (H < 0.16) return Fechar()
+  document.documentElement.style.setProperty("--Alt", Corte * 100 + "vh")
 })
 
 // Start
+await new Promise(R => Mapa.on("load", R))
+
+const Seta = () => {
+  const C = document.createElement("canvas")
+  C.width = 64
+  C.height = 64
+  const X = C.getContext("2d")
+  X.beginPath()
+  X.moveTo(32, 3)
+  X.lineTo(42, 23)
+  X.lineTo(22, 23)
+  X.closePath()
+  X.fillStyle = "#16202a"
+  X.fill()
+  X.lineWidth = 3
+  X.strokeStyle = "#fff"
+  X.stroke()
+  return X.getImageData(0, 0, 64, 64)
+}
+
+const Raio = ["interpolate", ["linear"], ["zoom"], 10, 3, 13, 5, 15, 10, 16, 14, 18, 16]
+Mapa.addImage("seta", Seta(), { pixelRatio: 2 })
+Mapa.addSource("bus", { type: "geojson", data: Vazio })
+Mapa.addSource("paragens", { type: "geojson", data: Vazio })
+Mapa.addSource("linha", { type: "geojson", data: Vazio })
+Mapa.addLayer({ id: "rota", type: "line", source: "linha", filter: ["==", ["get", "t"], "l"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 7], "line-opacity": 0.9 } })
+Mapa.addLayer({ id: "rota-passos", type: "line", source: "linha", filter: ["==", ["get", "t"], "p"], layout: { "line-cap": "round" }, paint: { "line-color": "#1a73e8", "line-width": 4, "line-dasharray": [0.1, 2] } })
+Mapa.addLayer({ id: "paragens", type: "circle", source: "paragens", minzoom: 14.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 3, 18, 7], "circle-color": "#fff", "circle-stroke-color": "#46515c", "circle-stroke-width": 2 } })
+Mapa.addLayer({ id: "rota-pontos", type: "circle", source: "linha", filter: ["==", ["get", "t"], "s"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7], "circle-color": "#fff", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 3 } })
+Mapa.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": Raio, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.5] } })
+Mapa.addLayer({ id: "bus-seta", type: "symbol", source: "bus", minzoom: 13, layout: { "icon-image": "seta", "icon-rotate": ["get", "r"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 15, 0.93, 16, 1.2, 18, 1.33] } })
+Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15, 8, 17, 11], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": ["get", "t"] } })
+
 const [ListaLinhas, ListaParagens] = await Promise.all([GetLines(), GetStops()])
 Linhas = Object.fromEntries(ListaLinhas.map(X => [X.id, X]))
 Paragens = ListaParagens.map(([Id, Nome, Lat, Lon]) => ({ Id, Nome, Lat, Lon, Norm: Tirar(Nome) }))
 ParagemPorId = Object.fromEntries(Paragens.map(P => [P.Id, P]))
+Mapa.getSource("paragens").setData({ type: "FeatureCollection", features: Paragens.map(P => ({ type: "Feature", geometry: { type: "Point", coordinates: [P.Lon, P.Lat] }, properties: { id: P.Id } })) })
 DesenharLocais()
 await Carregar()
 setInterval(Carregar, 6000)
+setInterval(Quadro, 500)
 setInterval(() => Refresh && Refresh(), 15000)
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js")
