@@ -1,10 +1,38 @@
 import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, Procurar, Short } from "./Api.js"
 
 // Map
-const Escuro = matchMedia("(prefers-color-scheme: dark)").matches
+const Cores = {
+  background: { "background-color": "#ffffff" },
+  park: { "fill-color": "#eef5ef" },
+  water: { "fill-color": "#dce9f3" },
+  landuse_residential: { "fill-color": "#fcfcfc" },
+  landcover_wood: { "fill-color": "#ebf2ec" },
+  building: { "fill-color": "#f0f1f3", "fill-outline-color": "#e3e5e8" },
+  highway_minor: { "line-color": "#e8eaed" },
+  highway_path: { "line-color": "#eceef0" },
+  highway_major_casing: { "line-color": "#dde0e4" },
+  highway_motorway_casing: { "line-color": "#d6dae0" },
+  highway_motorway_inner: { "line-color": "#ffffff" },
+  highway_motorway_bridge_casing: { "line-color": "#d6dae0" },
+  highway_motorway_bridge_inner: { "line-color": "#ffffff" },
+  tunnel_motorway_casing: { "line-color": "#dde0e4" },
+  tunnel_motorway_inner: { "line-color": "#f2f3f5" },
+  railway: { "line-color": "#e1e4e8" },
+  railway_transit: { "line-color": "#e1e4e8" },
+  railway_service: { "line-color": "#e1e4e8" },
+  railway_dashline: { "line-color": "#ffffff" },
+  railway_transit_dashline: { "line-color": "#ffffff" },
+  railway_service_dashline: { "line-color": "#ffffff" },
+  "aeroway-taxiway": { "line-color": "#eceef0" },
+  "aeroway-runway-casing": { "line-color": "#e3e6ea" },
+  boundary_2: { "line-color": "#d6dae0" },
+  boundary_3: { "line-color": "#d6dae0" }
+}
+const Estilo = await (await fetch("https://tiles.openfreemap.org/styles/positron")).json()
+Estilo.layers.forEach(X => Cores[X.id] && Object.assign(X.paint, Cores[X.id]))
 const Mapa = new maplibregl.Map({
   container: "Mapa",
-  style: "https://tiles.openfreemap.org/styles/" + (Escuro ? "dark" : "positron"),
+  style: Estilo,
   center: [-9.15, 38.74],
   zoom: 11.5,
   minZoom: 8,
@@ -38,6 +66,11 @@ let Lugares = []
 let Espera = null
 let Ultimo = null
 let Marcar = null
+let Sel = null
+let SelId = null
+let Anim = 0
+let Fim0 = null
+let Total = 0
 let Inicio = 0
 let Feito = true
 
@@ -92,13 +125,27 @@ const Distancia = (Centro, P) => {
   return D < 1000 ? Math.round(D / 10) * 10 + " m" : (D / 1000).toFixed(1) + " km"
 }
 
+const Soltar = () => {
+  if (Sel) Sel.remove()
+  Sel = null
+  SelId = null
+}
+
 const Abrir = Html => {
+  Soltar()
   Corpo.innerHTML = Html
   Corpo.scrollTop = 0
+  Corpo.querySelectorAll(".Cab, .Sub, .Grupo, .Linha, .Passo, .Aviso, .Botao, .Filtro, .Abas, .Chips").forEach((E, I) => E.style.setProperty("--i", Math.min(I, 9)))
+  Corpo.classList.remove("Ent")
+  void Corpo.offsetWidth
+  Corpo.classList.add("Ent")
+  clearTimeout(Fim0)
+  Fim0 = setTimeout(() => Corpo.classList.remove("Ent"), 1100)
   document.body.classList.add("Aberta")
 }
 
 const Fechar = () => {
+  Soltar()
   document.body.classList.remove("Aberta")
   Refresh = null
   Pedido = null
@@ -108,12 +155,13 @@ const Fechar = () => {
 
 const Aba = Nome => {
   document.querySelectorAll("#Menu button").forEach(B => B.classList.toggle("On", B.dataset.aba == Nome))
+  document.getElementById("Menu").style.setProperty("--n", ["Mapa", "Perto", "Linhas", "Avisos"].indexOf(Nome))
 }
 
 // Vehicles
 const Filtrar = () => {
   const F = LinhaAtiva ? ["in", ["get", "l"], ["literal", [].concat(LinhaAtiva)]] : null
-  ;["bus", "bus-nome", "bus-seta"].forEach(I => Mapa.setFilter(I, F))
+  ;["bus-ponto", "bus", "bus-nome"].forEach(I => Mapa.setFilter(I, F))
 }
 
 const Quadro = () => {
@@ -127,6 +175,19 @@ const Quadro = () => {
       return { type: "Feature", geometry: { type: "Point", coordinates: V.Atual }, properties: { id: V.id, n: V.Nome, c: V.Cor, t: V.Txt, r: V.bearing, l: V.line_id } }
     })
   })
+  if (SelId && VeiculoPorId[SelId]) Sel.setLngLat(VeiculoPorId[SelId].Atual)
+}
+
+const Contar = Para => {
+  const De = Total
+  const T0 = performance.now()
+  Total = Para
+  const Passo = Agora => {
+    const T = Math.min(1, (Agora - T0) / 700)
+    Estado.textContent = `Ao vivo · ${Math.round(De + (Para - De) * (1 - (1 - T) ** 3))} autocarros`
+    if (T < 1) requestAnimationFrame(Passo)
+  }
+  requestAnimationFrame(Passo)
 }
 
 const Carregar = async () => {
@@ -149,7 +210,7 @@ const Carregar = async () => {
   })
   VeiculoPorId = Object.fromEntries(Veiculos.map(V => [V.id, V]))
   Estado.className = ""
-  Estado.textContent = `Ao vivo · ${Veiculos.length} autocarros`
+  Contar(Veiculos.length)
   Inicio = Date.now()
   Feito = false
   Quadro()
@@ -174,6 +235,11 @@ const VerBus = async Id => {
     <p class="Sub">${Estados[V.current_status]} ${Lugar ? Lugar.Nome : V.stop_id}<br>${V.speed} km/h · atualizado há ${Seg}s</p>
     <button class="Botao" data-linha="${V.line_id}">Ver percurso da linha</button>
   `)
+  const Onda = document.createElement("div")
+  Onda.className = "Onda"
+  Onda.innerHTML = "<i></i><i></i>"
+  Sel = new maplibregl.Marker({ element: Onda }).setLngLat(V.Atual).addTo(Mapa)
+  SelId = Id
   Voar([V.lat, V.lon], Math.max(Mapa.getZoom(), 15))
   const P = Padroes[Short(V.pattern_id)] || (Padroes[Short(V.pattern_id)] = await GetPattern(Short(V.pattern_id)))
   const Dest = document.getElementById("Destino")
@@ -189,7 +255,7 @@ const VerParagem = async P => {
       <button class="Fav ${Fav ? "On" : ""}" data-fav="${P.Id}">★</button>
       <button class="Fechar" data-fechar>×</button>
     </div>
-    <div id="Chegadas"><p class="Vazio">A carregar…</p></div>
+    <div id="Chegadas"><p class="Vazio Gira">A carregar…</p></div>
   `)
   Voar([P.Lat, P.Lon], Math.max(Mapa.getZoom(), 16))
   Refresh = async () => {
@@ -215,7 +281,22 @@ const VerParagem = async P => {
 }
 
 // Lines
+const Revelar = Feicoes => {
+  const Id = ++Anim
+  const Fonte = Mapa.getSource("linha")
+  const T0 = performance.now()
+  const Passo = Agora => {
+    if (Id != Anim) return
+    const T = Math.min(1, (Agora - T0) / 900)
+    const E = 1 - (1 - T) ** 3
+    Fonte.setData({ type: "FeatureCollection", features: Feicoes.map(F => F.properties.t != "l" ? F : { ...F, geometry: { type: "LineString", coordinates: F.geometry.coordinates.slice(0, Math.max(2, Math.ceil(F.geometry.coordinates.length * E))) } }) })
+    if (T < 1) requestAnimationFrame(Passo)
+  }
+  requestAnimationFrame(Passo)
+}
+
 const LimparLinha = () => {
+  Anim++
   Mapa.getSource("linha").setData(Vazio)
   Pinos.splice(0).forEach(M => M.remove())
 }
@@ -256,7 +337,7 @@ const VerLinha = async Id => {
     Vistos.add(S.stop_id)
     Feicoes.push({ type: "Feature", geometry: { type: "Point", coordinates: [Ps.Lon, Ps.Lat] }, properties: { t: "s", c: L1.color, i: Ps.Id } })
   }
-  Mapa.getSource("linha").setData({ type: "FeatureCollection", features: Feicoes })
+  Revelar(Feicoes)
   Encaixar(Formas.flatMap(F => F.geojson.geometry.coordinates.map(C => [C[1], C[0]])))
   const Lista = (I) => Todos[I].path.map(S => ParagemPorId[S.stop_id]).filter(Boolean).map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">Paragem ${P.Id}</div></div></button>`).join("")
   const Sentidos = document.getElementById("Sentidos")
@@ -350,7 +431,7 @@ const VerFavoritas = () => {
 }
 
 const VerAvisos = async () => {
-  Abrir(`<h2>Avisos de serviço</h2><p class="Vazio">A carregar…</p>`)
+  Abrir(`<h2>Avisos de serviço</h2><p class="Vazio Gira">A carregar…</p>`)
   const Lista = await GetAlerts()
   const Texto = X => X.translation.find(T => T.language == "pt")?.text || X.translation[0].text
   Abrir(`<h2>Avisos de serviço</h2>${Lista.slice(0, 40).map(A => `<div class="Aviso"><b>${A.header_text ? Texto(A.header_text) : ""}</b>${A.description_text ? Texto(A.description_text) : ""}</div>`).join("") || `<p class="Vazio">Sem avisos.</p>`}`)
@@ -430,7 +511,7 @@ const Planear = async Alvo => {
   Refresh = null
   Pedido = null
   if (LinhaAtiva) SairLinha()
-  Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><p class="Vazio">A procurar ligações…</p>`)
+  Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><p class="Vazio Gira">A procurar ligações…</p>`)
   const Fim = [Alvo.Lat, Alvo.Lon]
   const Perto = (Ponto, Raio, N) => Paragens.map(P => ({ P, D: Metros(Ponto, [P.Lat, P.Lon]) })).filter(X => X.D < Raio).sort((A, B) => A.D - B.D).slice(0, N)
   const Ini = Perto(Pos, 700, 6)
@@ -481,7 +562,7 @@ const VerRota = async I => {
     const Y = Pernas[1].Ini.P
     Feicoes.push(Reta([X.Lat, X.Lon], [Y.Lat, Y.Lon]), Parag(X, "#f5a623"), Parag(Y, "#f5a623"))
   }
-  Mapa.getSource("linha").setData({ type: "FeatureCollection", features: Feicoes })
+  Revelar(Feicoes)
   Pinos.push(Pino([Destino.Lat, Destino.Lon], Destino.Nome))
   Encaixar([Pos, [Destino.Lat, Destino.Lon], ...Pernas.flatMap(X => [[X.Ini.P.Lat, X.Ini.P.Lon], [X.Fim.P.Lat, X.Fim.P.Lon]])])
   const Viagens = Pernas.map((X, N) => {
@@ -605,9 +686,9 @@ Mapa.on("click", E => {
     return Cb([E.lngLat.lat, E.lngLat.lng])
   }
   const Caixa = [[E.point.x - 14, E.point.y - 14], [E.point.x + 14, E.point.y + 14]]
-  const Achou = Mapa.queryRenderedFeatures(Caixa, { layers: ["bus", "paragens", "rota-pontos"] })[0]
+  const Achou = Mapa.queryRenderedFeatures(Caixa, { layers: ["bus-ponto", "bus", "paragens", "rota-pontos"] })[0]
   if (!Achou) return
-  if (Achou.layer.id == "bus") VerBus(Achou.properties.id)
+  if (Achou.layer.id.startsWith("bus")) VerBus(Achou.properties.id)
   else VerParagem(ParagemPorId[Achou.properties.i || Achou.properties.id])
 })
 
@@ -639,26 +720,41 @@ Pega.addEventListener("pointerup", () => {
 // Start
 await new Promise(R => Mapa.on("load", R))
 
-const Seta = () => {
+const Onibus = Cor => {
   const C = document.createElement("canvas")
-  C.width = 64
-  C.height = 64
+  C.width = 72
+  C.height = 136
   const X = C.getContext("2d")
+  X.shadowColor = "rgba(8, 20, 40, .4)"
+  X.shadowBlur = 8
+  X.shadowOffsetY = 3
+  X.fillStyle = Cor
   X.beginPath()
-  X.moveTo(32, 3)
-  X.lineTo(42, 23)
-  X.lineTo(22, 23)
-  X.closePath()
-  X.fillStyle = "#16202a"
+  X.roundRect(14, 8, 44, 120, 13)
   X.fill()
-  X.lineWidth = 3
+  X.shadowColor = "transparent"
+  X.lineWidth = 4
   X.strokeStyle = "#fff"
   X.stroke()
-  return X.getImageData(0, 0, 64, 64)
+  X.fillStyle = "rgba(255, 255, 255, .24)"
+  X.beginPath()
+  X.roundRect(22, 42, 28, 66, 7)
+  X.fill()
+  X.fillStyle = "#1b2733"
+  X.beginPath()
+  X.roundRect(20, 15, 32, 18, 6)
+  X.fill()
+  X.beginPath()
+  X.roundRect(24, 113, 24, 9, 3)
+  X.fill()
+  X.fillStyle = "#ffe27a"
+  X.beginPath()
+  X.arc(23, 12, 2.6, 0, 7)
+  X.arc(49, 12, 2.6, 0, 7)
+  X.fill()
+  return X.getImageData(0, 0, 72, 136)
 }
 
-const Raio = ["interpolate", ["linear"], ["zoom"], 10, 3, 13, 5, 15, 10, 16, 14, 18, 16]
-Mapa.addImage("seta", Seta(), { pixelRatio: 2 })
 Mapa.addSource("bus", { type: "geojson", data: Vazio })
 Mapa.addSource("paragens", { type: "geojson", data: Vazio })
 Mapa.addSource("linha", { type: "geojson", data: Vazio })
@@ -666,12 +762,13 @@ Mapa.addLayer({ id: "rota", type: "line", source: "linha", filter: ["==", ["get"
 Mapa.addLayer({ id: "rota-passos", type: "line", source: "linha", filter: ["==", ["get", "t"], "p"], layout: { "line-cap": "round" }, paint: { "line-color": "#1a73e8", "line-width": 4, "line-dasharray": [0.1, 2] } })
 Mapa.addLayer({ id: "paragens", type: "circle", source: "paragens", minzoom: 14.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 3, 18, 7], "circle-color": "#fff", "circle-stroke-color": "#46515c", "circle-stroke-width": 2 } })
 Mapa.addLayer({ id: "rota-pontos", type: "circle", source: "linha", filter: ["==", ["get", "t"], "s"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7], "circle-color": "#fff", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 3 } })
-Mapa.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": Raio, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.5] } })
-Mapa.addLayer({ id: "bus-seta", type: "symbol", source: "bus", minzoom: 13, layout: { "icon-image": "seta", "icon-rotate": ["get", "r"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 15, 0.93, 16, 1.2, 18, 1.33] } })
-Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15, 8, 17, 11], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": ["get", "t"] } })
+Mapa.addLayer({ id: "bus-ponto", type: "circle", source: "bus", maxzoom: 12.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12.5, 5], "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } })
+Mapa.addLayer({ id: "bus", type: "symbol", source: "bus", minzoom: 12.5, layout: { "icon-image": ["concat", "b", ["get", "c"]], "icon-rotate": ["get", "r"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.28, 14, 0.48, 16, 0.85, 18, 1.2] } })
+Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15.2, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15.2, 8, 17, 11], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#fff", "text-halo-color": ["get", "c"], "text-halo-width": 1.6 } })
 
 const [ListaLinhas, ListaParagens] = await Promise.all([GetLines(), GetStops()])
 Linhas = Object.fromEntries(ListaLinhas.map(X => [X.id, X]))
+new Set([...ListaLinhas.map(X => X.color), "#444"]).forEach(C => Mapa.addImage("b" + C, Onibus(C), { pixelRatio: 2 }))
 Paragens = ListaParagens.map(([Id, Nome, Lat, Lon]) => ({ Id, Nome, Lat, Lon, Norm: Tirar(Nome) }))
 ListaParagens.forEach(([Id, , , , Pids], I) => Pids.forEach(Pid => {
   if (!PadraoParagens.has(Pid)) PadraoParagens.set(Pid, [])
@@ -682,6 +779,6 @@ Mapa.getSource("paragens").setData({ type: "FeatureCollection", features: Parage
 DesenharLocais()
 await Carregar()
 setInterval(Carregar, 6000)
-setInterval(Quadro, 500)
+setInterval(Quadro, 250)
 setInterval(() => Refresh && Refresh(), 15000)
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js")
