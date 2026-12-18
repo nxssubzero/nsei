@@ -863,30 +863,44 @@ Mapa.on("click", E => {
   else VerParagem(ParagemPorId[Achou.properties.i || Achou.properties.id])
 })
 
-const Pega = Folha.querySelector(".Pega")
-const Cortes = [0.32, 0.5, 0.86]
+const Cortes = [0.34, 0.55, 0.86]
 let Arrasto = null
 
-Pega.addEventListener("pointerdown", E => {
-  Arrasto = { Y: E.clientY, H: Folha.offsetHeight }
-  Pega.setPointerCapture(E.pointerId)
+Folha.addEventListener("pointerdown", E => {
+  if (!E.target.closest(".Pega, .Cab, #Corpo > h2") || E.target.closest("button, input, a")) return
+  Arrasto = { Y: E.clientY, H: Folha.offsetHeight, U: E.clientY, T: performance.now(), V: 0 }
+  Folha.setPointerCapture(E.pointerId)
   Folha.classList.add("Arrasta")
 })
 
-Pega.addEventListener("pointermove", E => {
+Folha.addEventListener("pointermove", E => {
   if (!Arrasto) return
-  const H = Math.min(innerHeight * 0.88, Math.max(80, Arrasto.H + Arrasto.Y - E.clientY))
+  const Agora = performance.now()
+  Arrasto.V = (Arrasto.U - E.clientY) / Math.max(1, Agora - Arrasto.T)
+  Arrasto.U = E.clientY
+  Arrasto.T = Agora
+  const H = Math.min(innerHeight * 0.88, Math.max(60, Arrasto.H + Arrasto.Y - E.clientY))
   document.documentElement.style.setProperty("--Alt", H + "px")
 })
 
-Pega.addEventListener("pointerup", () => {
+const Soltou = () => {
+  if (!Arrasto) return
   const H = Folha.offsetHeight / innerHeight
-  const Corte = Cortes.reduce((A, B) => Math.abs(B - H) < Math.abs(A - H) ? B : A)
+  const V = Arrasto.V
   Folha.classList.remove("Arrasta")
   Arrasto = null
-  if (H < 0.16) return Fechar()
+  let Corte = Cortes.reduce((A, B) => Math.abs(B - H) < Math.abs(A - H) ? B : A)
+  if (V > 0.5) Corte = Cortes.find(C => C > H + 0.03) || Cortes[2]
+  if (V < -0.5) Corte = [...Cortes].reverse().find(C => C < H - 0.03)
+  if (!Corte || H < 0.22) {
+    Fechar()
+    return setTimeout(() => document.documentElement.style.setProperty("--Alt", "46vh"), 600)
+  }
   document.documentElement.style.setProperty("--Alt", Corte * 100 + "vh")
-})
+}
+
+Folha.addEventListener("pointerup", Soltou)
+Folha.addEventListener("pointercancel", Soltou)
 
 // Start
 await new Promise(R => Mapa.on("load", R))

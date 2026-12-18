@@ -48,8 +48,8 @@ body.Aberta #Localizar { bottom: calc(var(--Menu) + env(safe-area-inset-bottom) 
 #Folha { position: fixed; z-index: 1100; left: 10px; right: 10px; bottom: calc(var(--Menu) + env(safe-area-inset-bottom) + 22px); height: var(--Alt); max-height: 88vh; display: flex; flex-direction: column; border-radius: 32px; transform: translateY(130%); opacity: 0; pointer-events: none; transition: transform .8s var(--Mola), opacity .3s, height .6s var(--Mola); }
 #Folha.Arrasta { transition: transform .5s, opacity .3s; }
 body.Aberta #Folha { transform: none; opacity: 1; pointer-events: auto; }
-.Pega { flex: none; display: grid; place-items: center; height: 26px; touch-action: none; cursor: grab; }
-.Pega i { width: 38px; height: 5px; border-radius: 3px; background: var(--Cinza); opacity: .45; }
+.Pega { flex: none; display: grid; place-items: center; height: 40px; margin-bottom: -8px; touch-action: none; cursor: grab; }
+.Pega i { width: 44px; height: 5px; border-radius: 3px; background: var(--Cinza); opacity: .45; }
 #Corpo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 18px; }
 #Corpo h2 { margin: 4px 0 2px; font-size: 21px; line-height: 1.2; letter-spacing: -.01em; }
 #Corpo .Sub { color: var(--Cinza); font-size: 13.5px; margin-bottom: 10px; }
@@ -141,3 +141,5 @@ button:active { transform: scale(.95); transition: transform .12s; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.Cab, #Corpo > h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
+#Folha.Arrasta { user-select: none; }
