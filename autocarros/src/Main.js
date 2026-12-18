@@ -781,4 +781,8 @@ await Carregar()
 setInterval(Carregar, 6000)
 setInterval(Quadro, 250)
 setInterval(() => Refresh && Refresh(), 15000)
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js")
+if ("serviceWorker" in navigator) {
+  const Tinha = navigator.serviceWorker.controller
+  navigator.serviceWorker.register("sw.js")
+  navigator.serviceWorker.addEventListener("controllerchange", () => Tinha && location.reload())
+}
