@@ -8,6 +8,7 @@ L.control.attribution({ position: "bottomleft", prefix: false }).addAttribution(
 const CamadaLinha = L.layerGroup().addTo(Mapa)
 const CamadaParagens = L.layerGroup().addTo(Mapa)
 const CamadaBus = L.layerGroup().addTo(Mapa)
+const CamadaLocais = L.layerGroup().addTo(Mapa)
 const Canvas = L.canvas({ padding: 0.3 })
 const Marcadores = new Map()
 const Padroes = {}
@@ -28,6 +29,7 @@ const Corpo = document.getElementById("Corpo")
 const Busca = document.getElementById("Busca")
 const Resultados = document.getElementById("Resultados")
 const Estado = document.getElementById("Estado")
+const Dica = document.getElementById("Dica")
 
 // Helpers
 const Tirar = T => T.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -43,8 +45,10 @@ const Hora = Unix => new Date(Unix * 1000).toLocaleTimeString("pt-PT", { hour: "
 
 const Favoritas = () => JSON.parse(localStorage.getItem("Favoritas") || "[]")
 
-const Distancia = P => {
-  const D = Mapa.distance(Pos, [P.Lat, P.Lon])
+const Locais = () => JSON.parse(localStorage.getItem("Locais") || "[]")
+
+const Distancia = (Centro, P) => {
+  const D = Mapa.distance(Centro, [P.Lat, P.Lon])
   return D < 1000 ? Math.round(D / 10) * 10 + " m" : (D / 1000).toFixed(1) + " km"
 }
 
@@ -266,11 +270,39 @@ const Localizar = Depois => {
   }, () => Abrir(`<p class="Vazio">Não consegui obter a tua localização. Ativa a localização para este site.</p>`))
 }
 
-const VerPerto = () => {
-  if (!Pos) return Localizar(VerPerto)
-  const Perto = Paragens.map(P => [Mapa.distance(Pos, [P.Lat, P.Lon]), P]).sort((A, B) => A[0] - B[0]).slice(0, 8).map(X => X[1])
-  Mapa.flyTo(Pos, 16)
-  Abrir(`<h2>Paragens perto de ti</h2>${VerFavoritas()}<div class="Grupo">Mais próximas</div><div id="Perto">${Perto.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">${Distancia(P)}</div><div class="Mini" id="P${P.Id}"></div></div></button>`).join("")}</div>`)
+const DesenharLocais = () => {
+  CamadaLocais.clearLayers()
+  Locais().forEach(X => {
+    L.marker([X.Lat, X.Lon], { icon: L.divIcon({ className: "", html: `<div class="Pin">${X.Nome}</div>`, iconSize: [0, 0] }) })
+      .on("click", () => VerPerto([X.Lat, X.Lon], X.Nome)).addTo(CamadaLocais)
+  })
+}
+
+const Guardar = (Nome, Ponto) => {
+  localStorage.setItem("Locais", JSON.stringify([...Locais(), { Nome, Lat: Ponto[0], Lon: Ponto[1] }]))
+  Dica.textContent = ""
+  DesenharLocais()
+  VerPerto(Ponto, Nome)
+}
+
+const FormLocal = () => {
+  Abrir(`
+    <div class="Cab"><div><h2>Guardar sítio</h2></div><button class="Fechar" data-fechar>×</button></div>
+    <input class="Filtro" id="NomeLocal" placeholder="Nome (ex.: Casa)" maxlength="20">
+    <div class="Chips"><button data-nome="Casa">Casa</button><button data-nome="Trabalho">Trabalho</button><button data-nome="Escola">Escola</button></div>
+    <button class="Botao" data-aqui>Usar a minha localização</button>
+    <button class="Botao" data-mapa>Escolher no mapa</button>
+  `)
+}
+
+const VerPerto = (Centro, Titulo) => {
+  const Meu = !Centro
+  if (Meu && !Pos) return Localizar(VerPerto)
+  Centro = Centro || Pos
+  const Perto = Paragens.map(P => [Mapa.distance(Centro, [P.Lat, P.Lon]), P]).sort((A, B) => A[0] - B[0]).slice(0, 8).map(X => X[1])
+  Mapa.flyTo(Centro, 16)
+  const Sitios = Locais().map((X, I) => `<div class="Linha"><button class="Grande" data-local="${I}"><div class="Nome">${X.Nome}</div><div class="Det">${Pos ? Distancia(Pos, { Lat: X.Lat, Lon: X.Lon }) + " de ti" : "Ver paragens"}</div></button><button class="Fechar" data-apagar="${I}">×</button></div>`).join("")
+  Abrir(`<h2>${Titulo || "Paragens perto de ti"}</h2>${Meu ? `<div class="Grupo">Os meus sítios</div>${Sitios}<button class="Botao" data-guardar>+ Guardar sítio</button>` : ""}${VerFavoritas()}<div class="Grupo">Mais próximas</div><div id="Perto">${Perto.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">${Distancia(Centro, P)}</div><div class="Mini" id="P${P.Id}"></div></div></button>`).join("")}</div>`)
   Perto.forEach(async P => {
     const Lista = await GetArrivals(P.Id)
     const Prox = Lista.filter(C => Minutos(C.estimated_arrival_unix || C.scheduled_arrival_unix) >= 0).sort((A, B) => (A.estimated_arrival_unix || A.scheduled_arrival_unix) - (B.estimated_arrival_unix || B.scheduled_arrival_unix)).slice(0, 3)
@@ -306,7 +338,25 @@ Corpo.addEventListener("click", E => {
   else if (D.stop) VerParagem(ParagemPorId[D.stop])
   else if (D.bus) VerBus(D.bus)
   else if (D.linha) VerLinha(D.linha)
-  else if (D.fav) {
+  else if (D.local) {
+    const X = Locais()[+D.local]
+    VerPerto([X.Lat, X.Lon], X.Nome)
+  } else if (D.apagar) {
+    localStorage.setItem("Locais", JSON.stringify(Locais().filter((X, I) => I != +D.apagar)))
+    DesenharLocais()
+    VerPerto()
+  } else if ("guardar" in D) FormLocal()
+  else if (D.nome) document.getElementById("NomeLocal").value = D.nome
+  else if ("aqui" in D) {
+    const Nome = document.getElementById("NomeLocal").value.trim() || "Sítio"
+    if (Pos) Guardar(Nome, Pos)
+    else Localizar(() => Guardar(Nome, Pos))
+  } else if ("mapa" in D) {
+    const Nome = document.getElementById("NomeLocal").value.trim() || "Sítio"
+    document.body.classList.remove("Aberta")
+    Dica.textContent = `Toca no mapa para marcar «${Nome}»`
+    Mapa.once("click", E => Guardar(Nome, [E.latlng.lat, E.latlng.lng]))
+  } else if (D.fav) {
     const Lista = Favoritas()
     const Nova = Lista.includes(D.fav) ? Lista.filter(X => X != D.fav) : [...Lista, D.fav]
     localStorage.setItem("Favoritas", JSON.stringify(Nova))
@@ -362,6 +412,7 @@ const [ListaLinhas, ListaParagens] = await Promise.all([GetLines(), GetStops()])
 Linhas = Object.fromEntries(ListaLinhas.map(X => [X.id, X]))
 Paragens = ListaParagens.map(([Id, Nome, Lat, Lon]) => ({ Id, Nome, Lat, Lon, Norm: Tirar(Nome) }))
 ParagemPorId = Object.fromEntries(Paragens.map(P => [P.Id, P]))
+DesenharLocais()
 await Carregar()
 setInterval(Carregar, 6000)
 setInterval(() => Refresh && Refresh(), 15000)

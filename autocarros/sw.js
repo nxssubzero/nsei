@@ -1,4 +1,4 @@
-const Nome = "autocarros-v1"
+const Nome = "autocarros-v2"
 const Base = ["./", "index.html", "manifest.json", "src/Main.js", "src/Api.js", "src/Styles.css", "lib/leaflet.js", "lib/leaflet.css", "icon-192.png", "icon-512.png"]
 
 self.addEventListener("install", E => E.waitUntil(caches.open(Nome).then(C => C.addAll(Base))))
