@@ -7,13 +7,14 @@ const Types = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
   ".json": "application/json"
 }
 const Port = process.env.PORT || 8080
 
 Http.createServer((Req, Res) => {
   const Url = decodeURIComponent(Req.url.split("?")[0])
-  const File = Path.join(__dirname, Url === "/" ? "index.html" : Url)
+  const File = Path.join(__dirname, Url.endsWith("/") ? Url + "index.html" : Url)
   if (!File.startsWith(__dirname)) {
     Res.writeHead(403)
     return Res.end()
