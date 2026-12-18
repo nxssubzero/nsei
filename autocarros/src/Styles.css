@@ -141,5 +141,5 @@ button:active { transform: scale(.95); transition: transform .12s; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
-.Cab, #Corpo > h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
+.Cab, #Corpo > h2 { user-select: none; -webkit-user-select: none; }
 #Folha.Arrasta { user-select: none; }

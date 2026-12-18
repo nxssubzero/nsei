@@ -866,29 +866,34 @@ Mapa.on("click", E => {
 const Cortes = [0.34, 0.55, 0.86]
 let Arrasto = null
 
-Folha.addEventListener("pointerdown", E => {
-  if (!E.target.closest(".Pega, .Cab, #Corpo > h2") || E.target.closest("button, input, a")) return
-  Arrasto = { Y: E.clientY, H: Folha.offsetHeight, U: E.clientY, T: performance.now(), V: 0 }
-  Folha.setPointerCapture(E.pointerId)
-  Folha.classList.add("Arrasta")
-})
+const Iniciar = (Y, Alvo) => {
+  Arrasto = { Y, H: Folha.offsetHeight, U: Y, T: performance.now(), V: 0, Modo: Alvo.closest(".Pega, .Cab, #Corpo > h2") ? "folha" : null, Topo: Corpo.scrollTop }
+}
 
-Folha.addEventListener("pointermove", E => {
-  if (!Arrasto) return
+const Mover = (Y, Parar) => {
+  const Dy = Arrasto.Y - Y
+  if (!Arrasto.Modo && Math.abs(Dy) > 6) {
+    const Cheia = Arrasto.H >= innerHeight * 0.86 - 2
+    Arrasto.Modo = (Dy > 0 && !Cheia) || (Dy < 0 && Arrasto.Topo <= 0) ? "folha" : "lista"
+  }
+  if (Arrasto.Modo != "folha") return
+  Parar()
+  Folha.classList.add("Arrasta")
   const Agora = performance.now()
-  Arrasto.V = (Arrasto.U - E.clientY) / Math.max(1, Agora - Arrasto.T)
-  Arrasto.U = E.clientY
+  Arrasto.V = (Arrasto.U - Y) / Math.max(1, Agora - Arrasto.T)
+  Arrasto.U = Y
   Arrasto.T = Agora
-  const H = Math.min(innerHeight * 0.88, Math.max(60, Arrasto.H + Arrasto.Y - E.clientY))
-  document.documentElement.style.setProperty("--Alt", H + "px")
-})
+  document.documentElement.style.setProperty("--Alt", Math.min(innerHeight * 0.88, Math.max(60, Arrasto.H + Dy)) + "px")
+}
 
 const Soltou = () => {
   if (!Arrasto) return
+  const Foi = Arrasto.Modo == "folha"
   const H = Folha.offsetHeight / innerHeight
   const V = Arrasto.V
   Folha.classList.remove("Arrasta")
   Arrasto = null
+  if (!Foi) return
   let Corte = Cortes.reduce((A, B) => Math.abs(B - H) < Math.abs(A - H) ? B : A)
   if (V > 0.5) Corte = Cortes.find(C => C > H + 0.03) || Cortes[2]
   if (V < -0.5) Corte = [...Cortes].reverse().find(C => C < H - 0.03)
@@ -899,8 +904,18 @@ const Soltou = () => {
   document.documentElement.style.setProperty("--Alt", Corte * 100 + "vh")
 }
 
-Folha.addEventListener("pointerup", Soltou)
-Folha.addEventListener("pointercancel", Soltou)
+Folha.addEventListener("touchstart", E => Iniciar(E.touches[0].clientY, E.target), { passive: true })
+Folha.addEventListener("touchmove", E => Arrasto && Mover(E.touches[0].clientY, () => E.preventDefault()), { passive: false })
+Folha.addEventListener("touchend", Soltou)
+Folha.addEventListener("touchcancel", Soltou)
+
+Folha.addEventListener("pointerdown", E => {
+  if (E.pointerType != "mouse" || !E.target.closest(".Pega, .Cab, #Corpo > h2") || E.target.closest("button, input, a")) return
+  Iniciar(E.clientY, E.target)
+  Folha.setPointerCapture(E.pointerId)
+})
+Folha.addEventListener("pointermove", E => E.pointerType == "mouse" && Arrasto && Mover(E.clientY, () => {}))
+Folha.addEventListener("pointerup", E => E.pointerType == "mouse" && Soltou())
 
 // Start
 await new Promise(R => Mapa.on("load", R))
