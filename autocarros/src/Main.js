@@ -73,7 +73,9 @@ let Anim = 0
 let Fim0 = null
 let Total = 0
 let Inicio = 0
-let Feito = true
+let Visto = 0
+let Forcar = true
+let Calmo = false
 
 const Folha = document.getElementById("Folha")
 const Corpo = document.getElementById("Corpo")
@@ -165,17 +167,91 @@ const Filtrar = () => {
   ;["bus-ponto", "bus", "bus-nome"].forEach(I => Mapa.setFilter(I, F))
 }
 
-const Quadro = () => {
-  if (Feito) return
+const Grelha = new Map()
+const Estradas = ["highway_minor", "highway_major_inner", "highway_major_subtle", "highway_motorway_inner", "highway_motorway_subtle", "highway_motorway_bridge_inner"]
+const Celula = 0.0008
+
+const Dif = (A, B) => ((A - B + 540) % 360) - 180
+
+const Indexar = () => {
+  Grelha.clear()
+  if (Mapa.getZoom() < 13) return
+  for (const F of Mapa.queryRenderedFeatures({ layers: Estradas.filter(I => Mapa.getLayer(I)) })) {
+    const G = F.geometry
+    const Trocos = G.type == "LineString" ? [G.coordinates] : G.type == "MultiLineString" ? G.coordinates : []
+    for (const T of Trocos) for (let I = 1; I < T.length; I++) {
+      const Seg = [T[I - 1][0], T[I - 1][1], T[I][0], T[I][1]]
+      const X0 = Math.floor(Math.min(Seg[0], Seg[2]) / Celula)
+      const X1 = Math.floor(Math.max(Seg[0], Seg[2]) / Celula)
+      const Y0 = Math.floor(Math.min(Seg[1], Seg[3]) / Celula)
+      const Y1 = Math.floor(Math.max(Seg[1], Seg[3]) / Celula)
+      for (let X = X0; X <= X1; X++) for (let Y = Y0; Y <= Y1; Y++) {
+        const K = X + "," + Y
+        if (!Grelha.has(K)) Grelha.set(K, [])
+        Grelha.get(K).push(Seg)
+      }
+    }
+  }
+}
+
+const Colar = (P, Rumo) => {
+  const Kx = 111320 * Math.cos(P[1] * Math.PI / 180)
+  const Ky = 110540
+  const Cx = Math.floor(P[0] / Celula)
+  const Cy = Math.floor(P[1] / Celula)
+  let Melhor = null
+  let Nota = 35
+  for (let X = Cx - 1; X <= Cx + 1; X++) for (let Y = Cy - 1; Y <= Cy + 1; Y++) {
+    for (const S of Grelha.get(X + "," + Y) || []) {
+      const Ax = (S[0] - P[0]) * Kx
+      const Ay = (S[1] - P[1]) * Ky
+      const Dx = (S[2] - S[0]) * Kx
+      const Dy = (S[3] - S[1]) * Ky
+      const Q = Dx * Dx + Dy * Dy
+      const T = Q ? Math.max(0, Math.min(1, -(Ax * Dx + Ay * Dy) / Q)) : 0
+      const D = Math.hypot(Ax + Dx * T, Ay + Dy * T)
+      if (D >= Nota) continue
+      const Br = Math.atan2(Dx, Dy) * 180 / Math.PI
+      const Rel = Math.abs(Dif(Br, Rumo))
+      const Desvio = Math.min(Rel, 180 - Rel)
+      const N = D + (Desvio > 50 ? 25 : Desvio * 0.3)
+      if (N >= Nota) continue
+      Nota = N
+      Melhor = { Ponto: [S[0] + (S[2] - S[0]) * T, S[1] + (S[3] - S[1]) * T], Rumo: Rel > 90 ? Br + 180 : Br }
+    }
+  }
+  return Melhor
+}
+
+const Quadro = Agora => {
+  requestAnimationFrame(Quadro)
+  const Perto = Mapa.getZoom() >= 12.5
+  if (Agora - Visto < (Perto ? 33 : 1000)) return
   const T = Math.min(1, (Date.now() - Inicio) / 6000)
-  Feito = T == 1
-  Mapa.getSource("bus").setData({
-    type: "FeatureCollection",
-    features: Veiculos.map(V => {
-      V.Atual = [V.Ant[0] + (V.lon - V.Ant[0]) * T, V.Ant[1] + (V.lat - V.Ant[1]) * T]
-      return { type: "Feature", geometry: { type: "Point", coordinates: V.Atual }, properties: { id: V.id, n: V.Nome, c: V.Cor, t: V.Txt, r: V.bearing, l: V.line_id } }
-    })
-  })
+  if (Calmo && T == 1 && !Forcar) return
+  Visto = Agora
+  const Lim = Mapa.getBounds()
+  const Mx = (Lim.getEast() - Lim.getWest()) * 0.3
+  const My = (Lim.getNorth() - Lim.getSouth()) * 0.3
+  const Lista = []
+  let Mexeu = Forcar
+  for (const V of Veiculos) {
+    const X = V.Ant[0] + (V.lon - V.Ant[0]) * T
+    const Y = V.Ant[1] + (V.lat - V.Ant[1]) * T
+    if (Perto && V.id != SelId && (X < Lim.getWest() - Mx || X > Lim.getEast() + Mx || Y < Lim.getSouth() - My || Y > Lim.getNorth() + My)) continue
+    const C = Perto && Grelha.size ? Colar([X, Y], V.bearing) : null
+    const Ponto = C ? C.Ponto : [X, Y]
+    const Alvo = V.speed < 2 ? V.Rot : C ? C.Rumo : V.bearing
+    const D = Dif(Alvo, V.Rot)
+    if (Math.abs(Ponto[0] - V.Atual[0]) + Math.abs(Ponto[1] - V.Atual[1]) > 1e-7 || Math.abs(D) > 0.3) Mexeu = true
+    V.Atual = Ponto
+    V.Rot = (V.Rot + D * 0.12 + 360) % 360
+    V.Quando = Date.now()
+    Lista.push({ type: "Feature", geometry: { type: "Point", coordinates: Ponto }, properties: { id: V.id, n: V.Nome, c: V.Cor, t: V.Txt, r: V.Rot, l: V.line_id } })
+  }
+  Calmo = !Mexeu
+  Forcar = false
+  if (Mexeu) Mapa.getSource("bus").setData({ type: "FeatureCollection", features: Lista })
   if (SelId && VeiculoPorId[SelId]) Sel.setLngLat(VeiculoPorId[SelId].Atual)
 }
 
@@ -206,15 +282,17 @@ const Carregar = async () => {
     V.Nome = L1 ? L1.short_name : V.line_id
     V.Cor = L1 ? L1.color : "#444"
     V.Txt = L1 ? L1.text_color : "#fff"
-    V.Ant = Velhos[V.id] ? Velhos[V.id].Atual : [V.lon, V.lat]
+    const Velho = Velhos[V.id]
+    V.Ant = Velho && Date.now() - Velho.Quando < 3000 ? Velho.Atual : [V.lon, V.lat]
     V.Atual = V.Ant
+    V.Rot = Velho ? Velho.Rot : V.bearing
+    V.Quando = Date.now()
   })
   VeiculoPorId = Object.fromEntries(Veiculos.map(V => [V.id, V]))
   Estado.className = ""
   Contar(Veiculos.length)
   Inicio = Date.now()
-  Feito = false
-  Quadro()
+  Forcar = true
   if (Pedido) Pedido()
 }
 
@@ -763,6 +841,15 @@ Resultados.addEventListener("click", E => {
   else VerParagem(ParagemPorId[B.dataset.stop])
 })
 
+Mapa.on("moveend", () => {
+  Indexar()
+  Forcar = true
+})
+
+Mapa.on("move", () => {
+  Forcar = true
+})
+
 Mapa.on("click", E => {
   if (Marcar) {
     const Cb = Marcar
@@ -863,7 +950,8 @@ Mapa.getSource("paragens").setData({ type: "FeatureCollection", features: Parage
 DesenharLocais()
 await Carregar()
 setInterval(Carregar, 6000)
-setInterval(Quadro, 250)
+requestAnimationFrame(Quadro)
+Mapa.once("idle", Indexar)
 setInterval(() => Refresh && Refresh(), 15000)
 if ("serviceWorker" in navigator) {
   const Tinha = navigator.serviceWorker.controller
