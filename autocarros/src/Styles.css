@@ -112,13 +112,10 @@ body.Aberta #Folha { transform: none; opacity: 1; pointer-events: auto; }
 #Menu button { z-index: 1; }
 #Lente { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 24px) / 4); border-radius: 28px; background: rgba(10, 157, 76, .16); box-shadow: inset 0 0 0 2px rgba(10, 157, 76, .35); transform: translateX(calc(var(--n, 0) * (100% + 4px))); transition: transform .75s var(--Mola); }
 
-button:active { transform: scale(.95); transition: transform .12s; }
-#Menu button:active { transform: scale(.9); }
 .Busca { transition: transform .5s var(--Mola), box-shadow .3s; }
 .Busca:focus-within { transform: scale(1.02); }
 #Resultados:not(:empty) { transform-origin: top; animation: Abre .5s var(--Mola); }
 
-#Corpo.Ent .Cab, #Corpo.Ent .Sub, #Corpo.Ent .Grupo, #Corpo.Ent .Linha, #Corpo.Ent .Passo, #Corpo.Ent .Aviso, #Corpo.Ent .Botao, #Corpo.Ent .Filtro, #Corpo.Ent .Abas, #Corpo.Ent .Chips { animation: Entra .7s var(--Mola) both; animation-delay: calc(var(--i, 0) * 50ms); }
 .Vazio.Gira::before { content: ""; display: block; width: 46px; height: 46px; margin: 0 auto 14px; border-radius: 50%; border: 4px solid var(--Linha); border-top-color: var(--Verde); animation: Gira 1s linear infinite; }
 
 .Onda { width: 0; height: 0; pointer-events: none; }
@@ -170,3 +167,19 @@ button:active { transform: scale(.95); transition: transform .12s; }
 .Aviso ul { margin: 6px 0 0; padding-left: 20px; }
 .Aviso li { margin: 3px 0; }
 @keyframes Brilho { to { background-position: -300% 0; } }
+
+#Abertura { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #fff; animation: Some .5s ease 14s forwards; }
+#Abertura b { font-size: 30px; font-weight: 800; letter-spacing: -.02em; animation: Sobe2 .8s var(--Mola) .25s both; }
+#Abertura span { font-size: 15px; font-weight: 600; color: var(--Cinza); animation: Pulsa 1.4s infinite, Sobe2 .8s var(--Mola) .4s both; }
+.Bus1 { animation: Chega 1.1s var(--Mola) both, Salta .7s ease-in-out 1.1s infinite alternate; }
+.Via { position: relative; width: 220px; height: 4px; margin: -14px 0 10px; border-radius: 2px; overflow: hidden; background: var(--Linha); }
+.Via i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--Verde) 0 22px, transparent 22px 44px); animation: Corre2 .8s linear infinite; }
+.Corre { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid var(--c); box-shadow: 0 0 0 0 var(--c), 0 2px 8px rgba(0, 0, 0, .3); animation: Brilha 1.4s ease-out infinite; }
+.Opcao.Melhor { animation: Destaque 2.6s ease-in-out infinite; }
+@keyframes Some { to { opacity: 0; visibility: hidden; } }
+@keyframes Chega { from { transform: translateX(-110vw) skewX(-12deg); } }
+@keyframes Salta { to { transform: translateY(-6px); } }
+@keyframes Sobe2 { from { opacity: 0; transform: translateY(24px); } }
+@keyframes Corre2 { to { background-position-x: 44px; } }
+@keyframes Brilha { 70% { box-shadow: 0 0 0 16px transparent, 0 2px 8px rgba(0, 0, 0, .3); } to { box-shadow: 0 0 0 16px transparent, 0 2px 8px rgba(0, 0, 0, .3); } }
+@keyframes Destaque { 50% { box-shadow: 0 0 0 6px rgba(10, 157, 76, .16); } }

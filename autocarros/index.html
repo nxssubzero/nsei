@@ -12,9 +12,15 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="lib/maplibre-gl.css">
-  <link rel="stylesheet" href="src/Styles.css?v=16">
+  <link rel="stylesheet" href="src/Styles.css?v=17">
 </head>
 <body>
+  <div id="Abertura">
+    <svg class="Bus1" viewBox="0 0 120 70" width="150"><rect x="6" y="8" width="108" height="46" rx="14" fill="#ffc928" stroke="#8a6a00" stroke-width="4"/><rect x="16" y="16" width="26" height="18" rx="5" fill="#1b2733"/><rect x="48" y="16" width="26" height="18" rx="5" fill="#1b2733"/><rect x="80" y="16" width="26" height="18" rx="5" fill="#1b2733"/><circle cx="32" cy="56" r="9" fill="#16202a"/><circle cx="88" cy="56" r="9" fill="#16202a"/><circle cx="32" cy="56" r="3.5" fill="#bbb"/><circle cx="88" cy="56" r="3.5" fill="#bbb"/></svg>
+    <div class="Via"><i></i></div>
+    <b>Autocarros</b>
+    <span>a ligar ao mapa…</span>
+  </div>
   <div id="Mapa"></div>
 
   <div id="Topo">
@@ -23,7 +29,7 @@
       <input id="Busca" type="search" placeholder="Para onde vais?" autocomplete="off">
     </div>
     <div id="Resultados" class="Vidro"></div>
-    <div id="Estado" class="Vidro" data-v="v16"></div>
+    <div id="Estado" class="Vidro" data-v="v17"></div>
   </div>
 
   <div id="Dica" class="Vidro"></div>
@@ -58,6 +64,7 @@
   </nav>
 
   <script src="lib/maplibre-gl.js"></script>
-  <script type="module" src="src/Main.js?v=16"></script>
+  <script src="lib/motion.js"></script>
+  <script type="module" src="src/Main.js?v=17"></script>
 </body>
 </html>

@@ -1,6 +1,9 @@
 import { Versoes } from "./Versoes.js"
 import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, GetViagens, Procurar, Short } from "./Api.js"
 
+const { animate, inView } = Motion
+const Reduz = matchMedia("(prefers-reduced-motion: reduce)").matches
+
 // Map
 const Cores = {
   background: { "background-color": "#ffffff" },
@@ -71,7 +74,8 @@ let Marcar = null
 let Sel = null
 let SelId = null
 let Anim = 0
-let Fim0 = null
+let Corrida = null
+let T0 = 0
 let Total = 0
 let Inicio = 0
 let Visto = 0
@@ -137,16 +141,27 @@ const Soltar = () => {
   SelId = null
 }
 
+const Entrar = Raiz => {
+  if (Reduz) return
+  const Itens = [...Raiz.querySelectorAll(".Cab, .Sub, .Grupo, .Linha, .Passo, .Aviso, .Botao, .Opcao, .Filtro, .Abas, .Chips, .Esq")]
+  let I = 0
+  Itens.forEach(E => { E.style.opacity = 0 })
+  Itens.forEach(E => inView(E, () => {
+    const Atraso = performance.now() - T0 < 700 ? Math.min(I++, 9) * 0.055 : 0
+    animate(E, { opacity: [0, 1], transform: ["translateY(28px) scale(.95)", "translateY(0px) scale(1)"], filter: ["blur(6px)", "blur(0px)"] }, { type: "spring", stiffness: 230, damping: 21, delay: Atraso }).then(() => {
+      E.style.transform = ""
+      E.style.filter = ""
+    })
+  }, { root: Corpo, amount: 0.05 }))
+  setTimeout(() => Itens.forEach(E => { if (E.style.opacity == "0") E.style.opacity = "" }), 2500)
+}
+
 const Abrir = Html => {
   Soltar()
   Corpo.innerHTML = Html
   Corpo.scrollTop = 0
-  Corpo.querySelectorAll(".Cab, .Sub, .Grupo, .Linha, .Passo, .Aviso, .Botao, .Filtro, .Abas, .Chips").forEach((E, I) => E.style.setProperty("--i", Math.min(I, 9)))
-  Corpo.classList.remove("Ent")
-  void Corpo.offsetWidth
-  Corpo.classList.add("Ent")
-  clearTimeout(Fim0)
-  Fim0 = setTimeout(() => Corpo.classList.remove("Ent"), 1100)
+  T0 = performance.now()
+  Entrar(Corpo)
   document.body.classList.add("Aberta")
 }
 
@@ -340,6 +355,7 @@ const VerParagem = async P => {
     <div id="Chegadas"><p class="Vazio Gira">A carregar…</p></div>
   `)
   Voar([P.Lat, P.Lon], Math.max(Mapa.getZoom(), 16))
+  let Primeira = true
   Refresh = async () => {
     const Lista = await GetArrivals(P.Id)
     const Agora = Lista.map(C => ({ ...C, Unix: C.estimated_arrival_unix || C.scheduled_arrival_unix, Vivo: !!C.estimated_arrival_unix }))
@@ -358,6 +374,8 @@ const VerParagem = async P => {
         <div class="Tempo ${C.Vivo ? "Vivo" : ""}">${Texto}${C.Vivo || Min >= 60 ? "" : `<small>${Hora(C.Unix)}</small>`}</div>
       </button>`
     }).join("") : `<p class="Vazio">Sem passagens previstas.</p>`
+    if (Primeira) Entrar(Alvo)
+    Primeira = false
   }
   Refresh()
 }
@@ -366,18 +384,45 @@ const VerParagem = async P => {
 const Revelar = Feicoes => {
   const Id = ++Anim
   const Fonte = Mapa.getSource("linha")
-  const T0 = performance.now()
+  const Ini0 = performance.now()
   const Passo = Agora => {
     if (Id != Anim) return
-    const T = Math.min(1, (Agora - T0) / 900)
+    const T = Math.min(1, (Agora - Ini0) / 900)
     const E = 1 - (1 - T) ** 3
     Fonte.setData({ type: "FeatureCollection", features: Feicoes.map(F => F.properties.t != "l" ? F : { ...F, geometry: { type: "LineString", coordinates: F.geometry.coordinates.slice(0, Math.max(2, Math.ceil(F.geometry.coordinates.length * E))) } }) })
     if (T < 1) requestAnimationFrame(Passo)
+    else Correr(Feicoes)
   }
   requestAnimationFrame(Passo)
 }
 
+const Correr = Feicoes => {
+  const F = Feicoes.filter(X => X.properties.t == "l").sort((A, B) => B.geometry.coordinates.length - A.geometry.coordinates.length)[0]
+  if (!F || Reduz) return
+  const C = F.geometry.coordinates
+  const El = document.createElement("div")
+  El.className = "Corre"
+  El.style.setProperty("--c", F.properties.c)
+  const M = new maplibregl.Marker({ element: El }).setLngLat(C[0]).addTo(Mapa)
+  Pinos.push(M)
+  Corrida = animate(0, 1, {
+    duration: Math.max(4, C.length / 90),
+    ease: "easeInOut",
+    repeat: Infinity,
+    repeatDelay: 0.5,
+    onUpdate: P => {
+      const K = P * (C.length - 1)
+      const I = Math.floor(K)
+      const A = C[I]
+      const B = C[Math.min(I + 1, C.length - 1)]
+      M.setLngLat([A[0] + (B[0] - A[0]) * (K - I), A[1] + (B[1] - A[1]) * (K - I)])
+    }
+  })
+}
+
 const LimparLinha = () => {
+  if (Corrida) Corrida.stop()
+  Corrida = null
   Anim++
   Mapa.getSource("linha").setData(Vazio)
   Pinos.splice(0).forEach(M => M.remove())
@@ -739,6 +784,7 @@ const VerNovidades = () => {
   Abrir(`
     <div class="Cab"><div><h2>Novidades</h2><div class="Sub">Versão atual: v${Versao}</div></div><button class="Fechar" data-fechar>×</button></div>
     ${Versoes.map(X => `<div class="Aviso"><b>v${X.v} · ${X.data}</b><ul>${X.itens.map(I => `<li>${I}</li>`).join("")}</ul></div>`).join("")}
+    <div class="Aviso"><b>Créditos</b><ul><li>Autocarros ao vivo: Carris Metropolitana (dados abertos)</li><li>Metro, comboio e outras ligações: Transitous</li><li>Mapa: © OpenStreetMap, OpenFreeMap e OpenMapTiles</li><li>Motor de mapas: MapLibre GL JS</li><li>Animações: Motion</li></ul></div>
   `)
 }
 
@@ -787,12 +833,27 @@ Corpo.addEventListener("click", E => {
   }
 })
 
+document.addEventListener("pointerdown", E => {
+  const B = E.target.closest("button")
+  if (!B || Reduz) return
+  animate(B, { scale: 0.93 }, { type: "spring", stiffness: 600, damping: 22 })
+  const Soltar2 = () => {
+    animate(B, { scale: 1 }, { type: "spring", stiffness: 420, damping: 13 }).then(() => { B.style.transform = "" })
+    removeEventListener("pointerup", Soltar2)
+    removeEventListener("pointercancel", Soltar2)
+  }
+  addEventListener("pointerup", Soltar2)
+  addEventListener("pointercancel", Soltar2)
+})
+
 const Menu = document.getElementById("Menu")
 const Lente = document.getElementById("Lente")
 const Abas = ["Mapa", "Perto", "Linhas", "Avisos"]
 let Dedo = null
 
 const IrAba = Nome => {
+  const Ic = document.querySelector(`#Menu [data-aba="${Nome}"] svg`)
+  if (Ic && !Reduz) animate(Ic, { transform: ["scale(1) rotate(0deg)", "scale(1.4) rotate(-14deg)", "scale(1) rotate(0deg)"] }, { duration: 0.55 })
   if (LinhaAtiva) SairLinha()
   Refresh = null
   Pedido = null
@@ -933,19 +994,25 @@ const Mover = (Y, Parar) => {
 const Soltou = () => {
   if (!Arrasto) return
   const Foi = Arrasto.Modo == "folha"
-  const H = Folha.offsetHeight / innerHeight
+  const Alt = Folha.offsetHeight
+  const H = Alt / innerHeight
   const V = Arrasto.V
-  Folha.classList.remove("Arrasta")
   Arrasto = null
   if (!Foi) return
   let Corte = Cortes.reduce((A, B) => Math.abs(B - H) < Math.abs(A - H) ? B : A)
   if (V > 0.5) Corte = Cortes.find(C => C > H + 0.03) || Cortes[2]
   if (V < -0.5) Corte = [...Cortes].reverse().find(C => C < H - 0.03)
+  const Fim = () => {
+    Folha.classList.remove("Arrasta")
+    document.documentElement.style.setProperty("--Alt", (Corte || 0.46) * 100 + "vh")
+  }
   if (!Corte || H < 0.22) {
+    Folha.classList.remove("Arrasta")
     Fechar()
     return setTimeout(() => document.documentElement.style.setProperty("--Alt", "46vh"), 600)
   }
-  document.documentElement.style.setProperty("--Alt", Corte * 100 + "vh")
+  if (Reduz) return Fim()
+  animate(Alt, Corte * innerHeight, { type: "spring", stiffness: 260, damping: 26, velocity: V * 1000, onUpdate: Y => document.documentElement.style.setProperty("--Alt", Y + "px"), onComplete: Fim })
 }
 
 Folha.addEventListener("touchstart", E => Iniciar(E.touches[0].clientY, E.target), { passive: true })
@@ -1025,6 +1092,9 @@ await Carregar()
 setInterval(Carregar, 6000)
 requestAnimationFrame(Quadro)
 Mapa.once("idle", Indexar)
+const Abertura = document.getElementById("Abertura")
+if (Reduz) Abertura.remove()
+else animate(Abertura, { opacity: 0, transform: "scale(1.12)" }, { duration: 0.6, delay: 0.5 }).then(() => Abertura.remove())
 setInterval(() => Refresh && Refresh(), 15000)
 fetch("version.json", { cache: "no-store" }).then(R => R.json()).then(async V => {
   if (V.v == Versao || sessionStorage.getItem("Recarga") == V.v) return

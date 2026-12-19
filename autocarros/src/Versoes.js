@@ -1,4 +1,5 @@
 export const Versoes = [
+  { v: "17", data: "19 dez 2026", itens: ["Muito mais movimento: animações com física de mola (biblioteca Motion)", "Ecrã de abertura animado", "Itens das listas entram um a um e voltam a animar ao deslizar", "Painel de baixo com inércia: continua o movimento do dedo", "Ícones da barra saltam ao tocar, botões cedem e voltam ao toque", "Um ponto percorre o trajeto no mapa quando escolhes uma opção", "Créditos das bibliotecas e dados"] },
   { v: "16", data: "19 dez 2026", itens: ["Pesquisa de destino mais clara: os locais aparecem primeiro, com botão de ir", "Lista de percursos com a opção mais rápida em destaque, duração grande e comparação com Metro e comboio", "Página de novidades e versões (toca em «Ao vivo»)"] },
   { v: "15", data: "19 dez 2026", itens: ["Interface muito mais legível: cartões opacos, letra maior e cores com mais contraste", "Barra de abas com a aba ativa destacada a verde"] },
   { v: "14", data: "19 dez 2026", itens: ["Versão visível no ecrã", "Atualização automática quando há versão nova", "Gestos de arrastar sem interferência do iPhone"] },

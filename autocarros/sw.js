@@ -1,5 +1,5 @@
-const Nome = "autocarros-v16"
-const Base = ["./", "index.html", "manifest.json", "src/Main.js", "src/Api.js", "src/Versoes.js", "src/Styles.css", "lib/maplibre-gl.js", "lib/maplibre-gl.css", "icon-192.png", "icon-512.png"]
+const Nome = "autocarros-v17"
+const Base = ["./", "index.html", "manifest.json", "src/Main.js", "src/Api.js", "src/Versoes.js", "src/Styles.css", "lib/maplibre-gl.js", "lib/motion.js", "lib/maplibre-gl.css", "icon-192.png", "icon-512.png"]
 
 self.addEventListener("install", E => {
   self.skipWaiting()
