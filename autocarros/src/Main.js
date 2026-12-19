@@ -1,3 +1,4 @@
+import { Versoes } from "./Versoes.js"
 import { GetVehicles, GetLines, GetStops, GetArrivals, GetAlerts, GetPattern, GetShape, GetViagens, Procurar, Short } from "./Api.js"
 
 // Map
@@ -82,6 +83,8 @@ const Corpo = document.getElementById("Corpo")
 const Busca = document.getElementById("Busca")
 const Resultados = document.getElementById("Resultados")
 const Estado = document.getElementById("Estado")
+const Versao = Versoes[0].v
+Estado.dataset.v = "v" + Versao
 const Dica = document.getElementById("Dica")
 
 // Helpers
@@ -513,7 +516,7 @@ const VerAvisos = async () => {
   Abrir(`<h2>Avisos de serviço</h2><p class="Vazio Gira">A carregar…</p>`)
   const Lista = await GetAlerts()
   const Texto = X => X.translation.find(T => T.language == "pt")?.text || X.translation[0].text
-  Abrir(`<h2>Avisos de serviço</h2>${Lista.slice(0, 40).map(A => `<div class="Aviso"><b>${A.header_text ? Texto(A.header_text) : ""}</b>${A.description_text ? Texto(A.description_text) : ""}</div>`).join("") || `<p class="Vazio">Sem avisos.</p>`}`)
+  Abrir(`<h2>Avisos de serviço</h2>${Lista.slice(0, 40).map(A => `<div class="Aviso"><b>${A.header_text ? Texto(A.header_text) : ""}</b>${A.description_text ? Texto(A.description_text) : ""}</div>`).join("") || `<p class="Vazio">Sem avisos.</p>`}<button class="Botao" data-novidades>Versão v${Versao} · Novidades da app</button>`)
 }
 
 // Route
@@ -560,39 +563,26 @@ const Descodificar = (Texto, Precisao) => {
   return Pontos
 }
 
-const MostrarOpcoes = () => {
-  const Vazio2 = !Opcoes.length && !Viagens.length
-  Abrir(`
-    <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">A partir de onde estás agora</div></div><button class="Fechar" data-fechar>×</button></div>
-    ${Opcoes.length && Viagens.length ? `<div class="Grupo">Carris Metropolitana ao vivo</div>` : ""}
-    ${Opcoes.map((O, I) => {
-      const A = O.Pernas[0]
-      const B = O.Pernas[O.Pernas.length - 1]
-      return `<button class="Linha" data-rota="${I}">
-        <div>
-          <div class="Nome">${O.Pernas.map(X => Emb(X.Linha)).join(`<span class="Seta">›</span>`)}</div>
-          <div class="Det">A pé ${Andar(A.Ini.D)} min até ${A.Ini.P.Nome}</div>
-          <div class="Det">${O.Pernas.length > 1 ? "Troca em " + A.Fim.P.Nome : "Sai em " + B.Fim.P.Nome}</div>
-        </div>
-        <div class="Tempo ${A.Vivo ? "Vivo" : ""}">${Quando(A.Unix)}<small>chegas ${Hora(O.Chegada / 1000)}</small></div>
-      </button>`
-    }).join("")}
-    ${Viagens.length ? `<div class="Grupo">Metro, comboio e outros · Transitous</div>` : ""}
-    ${Viagens.map((V, I) => `<button class="Linha" data-viagem="${I}">
-      <div>
-        <div class="Nome">${V.legs.filter(X => X.mode != "WALK").map(Etiqueta).join(`<span class="Seta">›</span>`)}</div>
-        <div class="Det">${Hora(Tempo(V.startTime))} → ${Hora(Tempo(V.endTime))} · ${V.transfers} troca${V.transfers == 1 ? "" : "s"}</div>
-      </div>
-      <div class="Tempo">${Math.round(V.duration / 60)} min</div>
-    </button>`).join("")}
-    ${Vazio2 ? `<p class="Vazio">Não encontrei ligações para este destino.</p>` : ""}
-    ${Opcoes.length && !Viagens.length ? `<button class="Botao" data-mais>Ver também Metro e comboio</button>` : ""}
-  `)
-}
+const Chave = Lista => Lista.join("|")
 
-const Mais = async Alvo => {
-  Viagens = await GetViagens(Pos, [Alvo.Lat, Alvo.Lon]).catch(() => [])
-  if (Destino == Alvo) MostrarOpcoes()
+const MostrarOpcoes = () => {
+  const Ours = Opcoes.map((O, I) => ({ Tipo: "rota", I, Chega: O.Chegada, Sai: O.Pernas[0].Unix * 1000, Vivo: O.Pernas[0].Vivo, Trocas: O.Pernas.length - 1, Badges: O.Pernas.map(X => Emb(X.Linha)).join(`<span class="Seta">›</span>`), Id: Chave(O.Pernas.map(X => X.Linha)) }))
+  const Vistas = new Set(Ours.map(X => X.Id))
+  const Outras = Viagens.map((V, I) => ({ Tipo: "viagem", I, Chega: Date.parse(V.endTime), Sai: Date.parse(V.startTime), Vivo: V.legs.some(X => X.realTime), Trocas: V.transfers, Badges: V.legs.filter(X => X.mode != "WALK").map(Etiqueta).join(`<span class="Seta">›</span>`), Id: Chave(V.legs.filter(X => X.mode != "WALK").map(X => X.routeShortName)) })).filter(X => !Vistas.has(X.Id))
+  const Itens = [...Ours, ...Outras].sort((A, B) => A.Chega - B.Chega)
+  Abrir(`
+    <div class="Cab"><div><h2>Para ${Destino.Nome}</h2><div class="Sub">Saindo da tua localização · toca numa opção</div></div><button class="Fechar" data-fechar>×</button></div>
+    ${Itens.map((X, N) => `<button class="Opcao ${N == 0 ? "Melhor" : ""}" ${X.Tipo == "rota" ? `data-rota="${X.I}"` : `data-viagem="${X.I}"`}>
+      ${N == 0 ? `<span class="Etq">Mais rápida</span>` : ""}
+      <div class="Dur"><b>${Math.max(1, Math.round((X.Chega - Date.now()) / 60000))}</b>min</div>
+      <div class="Meio">
+        <div class="Nome">${X.Badges}</div>
+        <div class="Det">Sai às ${Hora(X.Sai / 1000)} · chegas às ${Hora(X.Chega / 1000)}</div>
+        <div class="Det">${X.Trocas ? X.Trocas + " troca" + (X.Trocas > 1 ? "s" : "") : "Direto"} · ${X.Vivo ? `<span class="Ao">tempo real</span>` : "horário previsto"}</div>
+      </div>
+    </button>`).join("")}
+    ${Itens.length ? "" : `<p class="Vazio">Não encontrei ligações para este destino.</p>`}
+  `)
 }
 
 const VerViagem = I => {
@@ -664,10 +654,11 @@ const Planear = async Alvo => {
   if (!Pos) return Localizar(() => Planear(Alvo))
   Destino = Alvo
   Viagens = []
+  const Futuro = GetViagens(Pos, [Alvo.Lat, Alvo.Lon]).catch(() => [])
   Refresh = null
   Pedido = null
   if (LinhaAtiva) SairLinha()
-  Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><p class="Vazio Gira">A procurar ligações…</p>`)
+  Abrir(`<div class="Cab"><div><h2>Para ${Alvo.Nome}</h2></div><button class="Fechar" data-fechar>×</button></div><div class="Esq"></div><div class="Esq"></div><div class="Esq"></div>`)
   const Fim = [Alvo.Lat, Alvo.Lon]
   const Perto = (Ponto, Raio, N) => Paragens.map(P => ({ P, D: Metros(Ponto, [P.Lat, P.Lon]) })).filter(X => X.D < Raio).sort((A, B) => A.D - B.D).slice(0, N)
   const Ini = Perto(Pos, 700, 6)
@@ -695,7 +686,7 @@ const Planear = async Alvo => {
   }
   if (Lista.length < 4) Lista.push(...await Trocas(Saidas, Chegam, Fim))
   Opcoes = Lista.sort((A, B) => A.Chegada - B.Chegada).slice(0, 8)
-  if (!Opcoes.length) return Mais(Alvo)
+  Viagens = await Futuro
   if (Destino == Alvo) MostrarOpcoes()
 }
 
@@ -744,6 +735,15 @@ const VerRota = async I => {
   `)
 }
 
+const VerNovidades = () => {
+  Abrir(`
+    <div class="Cab"><div><h2>Novidades</h2><div class="Sub">Versão atual: v${Versao}</div></div><button class="Fechar" data-fechar>×</button></div>
+    ${Versoes.map(X => `<div class="Aviso"><b>v${X.v} · ${X.data}</b><ul>${X.itens.map(I => `<li>${I}</li>`).join("")}</ul></div>`).join("")}
+  `)
+}
+
+Estado.addEventListener("click", VerNovidades)
+
 // Events
 Corpo.addEventListener("click", E => {
   const B = E.target.closest("button")
@@ -773,10 +773,7 @@ Corpo.addEventListener("click", E => {
     Marcar = Ponto => Guardar(Nome, Ponto)
   } else if (D.rota) VerRota(+D.rota)
   else if (D.viagem) VerViagem(+D.viagem)
-  else if ("mais" in D) {
-    B.textContent = "A procurar…"
-    Mais(Destino)
-  }
+  else if ("novidades" in D) VerNovidades()
   else if ("voltar" in D) {
     SairLinha()
     MostrarOpcoes()
@@ -862,17 +859,18 @@ Busca.addEventListener("input", () => {
   const Ss = Locais().map((X, I) => [X, I]).filter(([X]) => Tirar(X.Nome).includes(T))
   const Ls = Object.values(Linhas).filter(X => X.short_name.startsWith(T) || Tirar(X.long_name).includes(T)).slice(0, 4)
   const Ps = Paragens.filter(P => P.Id.startsWith(T) || P.Norm.includes(T)).slice(0, 5)
-  Resultados.innerHTML = Ss.map(([X, I]) => `<button class="Linha" data-ir="${I}"><div><div class="Nome">Ir para ${X.Nome}</div><div class="Det">Sítio guardado</div></div></button>`).join("")
-    + Ls.map(X => `<button class="Linha" data-linha="${X.id}">${Emb(X.id)}<div><div class="Nome">${X.long_name}</div></div></button>`).join("")
-    + Ps.map(P => `<button class="Linha" data-stop="${P.Id}"><div><div class="Nome">${P.Nome}</div><div class="Det">Paragem ${P.Id}</div></div></button>`).join("")
-    + `<div id="Lugares"></div>`
+  Resultados.innerHTML = (Ss.length ? `<div class="Grupo">Os meus sítios</div>` + Ss.map(([X, I]) => `<button class="Linha" data-ir="${I}"><span class="Ico">★</span><div><div class="Nome">${X.Nome}</div><div class="Det">Sítio guardado</div></div><span class="Ir">Ir</span></button>`).join("") : "")
+    + (T.length > 2 ? `<div class="Grupo">Locais</div><div id="Lugares"><p class="Det Espera">A procurar locais…</p></div>` : "")
+    + (Ls.length || Ps.length ? `<div class="Grupo">Linhas e paragens</div>` : "")
+    + Ls.map(X => `<button class="Linha" data-linha="${X.id}">${Emb(X.id)}<div><div class="Nome">${X.long_name}</div><div class="Det">Linha</div></div></button>`).join("")
+    + Ps.map(P => `<button class="Linha" data-stop="${P.Id}"><span class="Ico">P</span><div><div class="Nome">${P.Nome}</div><div class="Det">Paragem ${P.Id}</div></div></button>`).join("")
   if (T.length < 3) return
   Espera = setTimeout(async () => {
-    const Lista = await Procurar(Texto)
+    const Lista = await Procurar(Texto).catch(() => [])
     if (Busca.value.trim() != Texto) return
-    Lugares = Lista.map(X => ({ Nome: X.name || X.display_name.split(",")[0], Det: X.display_name, Lat: +X.lat, Lon: +X.lon }))
-    document.getElementById("Lugares").innerHTML = Lugares.map((X, I) => `<button class="Linha" data-lugar="${I}"><div><div class="Nome">Ir para ${X.Nome}</div><div class="Det">${X.Det}</div></div></button>`).join("")
-  }, 600)
+    Lugares = Lista.map(X => ({ Nome: X.name || X.display_name.split(",")[0], Det: X.display_name.split(",").slice(1, 3).join(","), Lat: +X.lat, Lon: +X.lon }))
+    document.getElementById("Lugares").innerHTML = Lugares.length ? Lugares.map((X, I) => `<button class="Linha" data-lugar="${I}"><span class="Ico">⌖</span><div><div class="Nome">${X.Nome}</div><div class="Det">${X.Det}</div></div><span class="Ir">Ir</span></button>`).join("") : `<p class="Det Espera">Nenhum local encontrado.</p>`
+  }, 500)
 })
 
 Resultados.addEventListener("click", E => {
@@ -1029,7 +1027,7 @@ requestAnimationFrame(Quadro)
 Mapa.once("idle", Indexar)
 setInterval(() => Refresh && Refresh(), 15000)
 fetch("version.json", { cache: "no-store" }).then(R => R.json()).then(async V => {
-  if (V.v == "15" || sessionStorage.getItem("Recarga") == V.v) return
+  if (V.v == Versao || sessionStorage.getItem("Recarga") == V.v) return
   sessionStorage.setItem("Recarga", V.v)
   for (const R of await navigator.serviceWorker.getRegistrations()) await R.unregister()
   for (const K of await caches.keys()) await caches.delete(K)

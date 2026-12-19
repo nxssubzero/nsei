@@ -152,3 +152,21 @@ button:active { transform: scale(.95); transition: transform .12s; }
 .Aviso { font-size: 15px; }
 #Dica { font-size: 16px; }
 .Pin { font-size: 14px; padding: 7px 13px; }
+
+.Opcao { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 14px; padding: 16px 14px; border: 2px solid var(--Linha); border-radius: 22px; background: #fff; text-align: left; }
+.Opcao.Melhor { border-color: var(--Verde); background: rgba(10, 157, 76, .07); padding-top: 22px; }
+.Etq { position: absolute; top: -2px; left: 18px; transform: translateY(-50%); padding: 3px 10px; border-radius: 10px; background: var(--Verde); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.Dur { flex: none; min-width: 62px; text-align: center; font-size: 13px; font-weight: 700; color: var(--Cinza); }
+.Dur b { display: block; font-size: 34px; line-height: 1; font-weight: 800; color: var(--Texto); }
+.Meio { flex: 1; min-width: 0; }
+.Meio .Nome { white-space: normal; margin-bottom: 4px; }
+.Ao { color: var(--Verde); font-weight: 800; }
+.Ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--Chip); font-size: 18px; font-weight: 800; }
+.Espera { padding: 14px 18px; }
+.Esq { height: 100px; margin-top: 14px; border-radius: 22px; background: linear-gradient(100deg, rgba(10, 17, 24, .06) 30%, rgba(10, 17, 24, .13) 50%, rgba(10, 17, 24, .06) 70%); background-size: 300% 100%; animation: Brilho 1.2s linear infinite; }
+#Resultados .Grupo { margin: 12px 18px 2px; }
+#Estado { cursor: pointer; }
+#Estado::after { content: attr(data-v) " ›"; }
+.Aviso ul { margin: 6px 0 0; padding-left: 20px; }
+.Aviso li { margin: 3px 0; }
+@keyframes Brilho { to { background-position: -300% 0; } }
