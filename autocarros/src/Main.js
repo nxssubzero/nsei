@@ -1028,6 +1028,14 @@ setInterval(Carregar, 6000)
 requestAnimationFrame(Quadro)
 Mapa.once("idle", Indexar)
 setInterval(() => Refresh && Refresh(), 15000)
+fetch("version.json", { cache: "no-store" }).then(R => R.json()).then(async V => {
+  if (V.v == "14" || sessionStorage.getItem("Recarga") == V.v) return
+  sessionStorage.setItem("Recarga", V.v)
+  for (const R of await navigator.serviceWorker.getRegistrations()) await R.unregister()
+  for (const K of await caches.keys()) await caches.delete(K)
+  location.replace(location.pathname + "?v=" + V.v)
+})
+
 if ("serviceWorker" in navigator) {
   const Tinha = navigator.serviceWorker.controller
   navigator.serviceWorker.register("sw.js")
