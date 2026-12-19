@@ -270,7 +270,7 @@ const Contar = Para => {
 const Carregar = async () => {
   const Dados = await GetVehicles().catch(() => null)
   if (!Dados) {
-    Estado.className = "Off"
+    Estado.classList.add("Off")
     Estado.textContent = "Sem ligação"
     return
   }
@@ -289,7 +289,7 @@ const Carregar = async () => {
     V.Quando = Date.now()
   })
   VeiculoPorId = Object.fromEntries(Veiculos.map(V => [V.id, V]))
-  Estado.className = ""
+  Estado.classList.remove("Off")
   Contar(Veiculos.length)
   Inicio = Date.now()
   Forcar = true
@@ -1008,9 +1008,9 @@ Mapa.addLayer({ id: "rota", type: "line", source: "linha", filter: ["==", ["get"
 Mapa.addLayer({ id: "rota-passos", type: "line", source: "linha", filter: ["==", ["get", "t"], "p"], layout: { "line-cap": "round" }, paint: { "line-color": "#1a73e8", "line-width": 4, "line-dasharray": [0.1, 2] } })
 Mapa.addLayer({ id: "paragens", type: "circle", source: "paragens", minzoom: 14.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 3, 18, 7], "circle-color": "#fff", "circle-stroke-color": "#46515c", "circle-stroke-width": 2 } })
 Mapa.addLayer({ id: "rota-pontos", type: "circle", source: "linha", filter: ["==", ["get", "t"], "s"], paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7], "circle-color": "#fff", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 3 } })
-Mapa.addLayer({ id: "bus-ponto", type: "circle", source: "bus", maxzoom: 12.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12.5, 5], "circle-color": ["get", "c"], "circle-stroke-color": "#8a6a00", "circle-stroke-width": 1.2 } })
+Mapa.addLayer({ id: "bus-ponto", type: "circle", source: "bus", maxzoom: 12.5, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 3.5, 12.5, 6.5], "circle-color": ["get", "c"], "circle-stroke-color": "#8a6a00", "circle-stroke-width": 1.2 } })
 Mapa.addLayer({ id: "bus", type: "symbol", source: "bus", minzoom: 12.5, layout: { "icon-image": ["concat", "b", ["get", "c"]], "icon-rotate": ["get", "r"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.28, 14, 0.48, 16, 0.85, 18, 1.2] } })
-Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15.2, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15.2, 8, 17, 11], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": ["get", "t"], "text-halo-color": ["get", "c"], "text-halo-width": 1.6 } })
+Mapa.addLayer({ id: "bus-nome", type: "symbol", source: "bus", minzoom: 15.2, layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15.2, 9, 17, 12.5], "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": ["get", "t"], "text-halo-color": ["get", "c"], "text-halo-width": 1.6 } })
 
 const [ListaLinhas, ListaParagens] = await Promise.all([GetLines(), GetStops()])
 Linhas = Object.fromEntries(ListaLinhas.map(X => [X.id, X]))
@@ -1029,7 +1029,7 @@ requestAnimationFrame(Quadro)
 Mapa.once("idle", Indexar)
 setInterval(() => Refresh && Refresh(), 15000)
 fetch("version.json", { cache: "no-store" }).then(R => R.json()).then(async V => {
-  if (V.v == "14" || sessionStorage.getItem("Recarga") == V.v) return
+  if (V.v == "15" || sessionStorage.getItem("Recarga") == V.v) return
   sessionStorage.setItem("Recarga", V.v)
   for (const R of await navigator.serviceWorker.getRegistrations()) await R.unregister()
   for (const K of await caches.keys()) await caches.delete(K)
